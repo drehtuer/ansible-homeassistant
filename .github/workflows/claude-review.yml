@@ -1,0 +1,400 @@
+---
+# Managed by ansible-github (claude_review). Changes made here are
+# overwritten by the next playbook run; change the template in
+# roles/github_repo/templates/ instead.
+name: Claude review
+
+"on":
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+# A new push cancels the review of the previous one.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Claude reviews with a read-only token and returns its findings as
+  # structured output; it posts nothing itself. The `post` job turns them
+  # into one pull request review, so there is one notification per review
+  # with findings, and none when there are no findings.
+  review:
+    # Skipped (not failed) for drafts, for PRs from forks (they get no
+    # secrets), for bot PRs such as Renovate and Dependabot, and for authors
+    # who are not the owner or a collaborator. The action checks write
+    # access itself too.
+    if: >-
+      !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type != 'Bot'
+      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+      github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      result: ${{ steps.review.outputs.structured_output }}
+      usage: ${{ steps.usage.outputs.table }}
+      run: ${{ steps.usage.outputs.run }}
+    env:
+      PR: ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
+    steps:
+      - name: Check out
+        # yamllint disable-line rule:line-length
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          # The review only reads the code; don't leave a token in .git.
+          persist-credentials: false
+
+      # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB (env below) runs the commands Claude
+      # starts in a bubblewrap sandbox, which needs bubblewrap and socat. The
+      # action installs them only when allowed_non_write_users is set; without
+      # them every command fails and the review sees nothing. Ubuntu 24.04+
+      # blocks the unprivileged user namespaces bubblewrap uses, hence sysctl.
+      - name: Install the command sandbox
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      # What earlier runs of this review reported on this pull request, so
+      # that the review checks whether a later push fixed it. Only what
+      # github-actions[bot] posted (the post job below): anybody can comment
+      # on a public pull request.
+      - name: Collect earlier findings
+        id: earlier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          url="repos/${REPO}/pulls/${NUMBER}"
+          bot='.[] | select(.user.login == "github-actions[bot]")'
+          reviews=$(gh api --paginate "${url}/reviews" --jq "${bot}"'
+            | "Review of \(.commit_id):\n\(.body
+                | split("\n<!-- usage -->")[0])\n"')
+          comments=$(gh api --paginate "${url}/comments" --jq "${bot}"'
+            | "Comment on \(.path):\(.original_line)"
+              + " in \(.original_commit_id):\n\(.body)\n"')
+          delimiter="EOF_$(openssl rand -hex 16)"
+          {
+            echo "findings<<${delimiter}"
+            printf '%s\n\n%s\n' "${reviews:-No earlier reviews.}" \
+              "${comments:-No earlier inline comments.}"
+            echo "${delimiter}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Review
+        id: review
+        # yamllint disable-line rule:line-length
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          # Billed to the Claude subscription of the token's owner.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          plugin_marketplaces: >-
+            https://github.com/anthropics/claude-plugins-official.git
+          plugins: code-review@claude-plugins-official
+          # Without --comment the plugin posts nothing. Every push runs the
+          # plugin's step 1 (a Haiku check), which may end the review early
+          # for a trivial change. The plugin would also stop for a pull
+          # request Claude has already commented on; then a push that should
+          # fix a finding, or brings a new problem, would go unreviewed.
+          prompt: >-
+            /code-review:code-review ${{ env.PR }}
+            Change step 1 as follows. Ignore whether Claude has already
+            commented on the pull request: every push is checked. Stop if
+            the pull request is closed or a draft. Also stop if the step 1
+            agent finds the change trivial and obviously correct, so that
+            a deeper review would find nothing (for example a typo, a
+            comment or wording fix, or a version bump with no other
+            change), but not when the earlier reviews quoted below
+            reported issues: those have to be checked. When you stop, return
+            no issues and no questions.
+            The earlier reviews of this pull request are quoted at the
+            end. Check each issue they reported against the current head
+            and report it again if it is still there; for this review it
+            counts as introduced by the pull request, not as pre-existing.
+            Give the earlier issues to the step 4 agents too, so they look
+            at the code that was changed to fix them.
+            Post nothing on GitHub. Return the issues that survived
+            validation, and any open questions for the author, as the
+            structured output; a later step posts them as one review.
+            Earlier reviews:
+            ${{ steps.earlier.outputs.findings }}
+          claude_args: >-
+            --model opus
+            --disallowedTools "Bash(gh pr comment:*)"
+            "mcp__github_inline_comment__create_inline_comment"
+            --json-schema '{"type": "object",
+            "required": ["issues", "questions"],
+            "properties": {
+            "issues": {"type": "array",
+            "description": "One entry per unique issue that survived
+            validation, none for the issues that were filtered out. Empty
+            when no issues were found.",
+            "items": {"type": "object",
+            "required": ["path", "line", "body"],
+            "properties": {
+            "path": {"type": "string",
+            "description": "File path relative to the repository root."},
+            "line": {"type": "integer",
+            "description": "Line in the new version of the file, inside
+            a diff hunk: the comment is anchored there."},
+            "start_line": {"type": "integer",
+            "description": "First line of a multi-line range ending at
+            line. Leave out for a single line."},
+            "body": {"type": "string",
+            "description": "The inline comment, written the way the
+            command says inline comments are written: a brief
+            description, the cited link, and a committable suggestion
+            only where the command allows one."}}}},
+            "questions": {"type": "array", "items": {"type": "string"},
+            "description": "Open questions for the author: what you
+            could not decide from the diff, the pull request description
+            and the repository, and a reviewer would need answered. Not
+            issues restated as questions. Empty when there are none."}}}'
+        env:
+          # Anyone can comment on a public pull request, and the review reads
+          # the comments. Keeps the Claude token and the runner's secrets out
+          # of the commands Claude runs, so a prompt in a comment cannot send
+          # them anywhere.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          # Wins over every other effort setting, subagents included.
+          CLAUDE_CODE_EFFORT_LEVEL: high
+
+
+      # Tokens the review used, per model (subagents included), from the
+      # result message of the run log. Shown in the job summary and, by the
+      # post job, at the end of the posted review and summed over all runs
+      # in the pull request description. The dollar figure is what the
+      # tokens would cost at API prices; the run itself counts against the
+      # subscription.
+      - name: Token usage
+        id: usage
+        if: always() && steps.review.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          table=$(jq -r '
+            def n: tostring
+              | if length > 3 then (.[:-3] | n) + "," + .[-3:] else . end;
+            [.[] | select(.type == "result")] | last // empty
+            | (.modelUsage // {}) as $m
+            | ($m | to_entries) as $e
+            | ["| Model | Input | Cache write | Cache read | Output |",
+               "|---|--:|--:|--:|--:|"]
+              + ($e | map("| \(.key) | \(.value.inputTokens // 0 | n)"
+                + " | \(.value.cacheCreationInputTokens // 0 | n)"
+                + " | \(.value.cacheReadInputTokens // 0 | n)"
+                + " | \(.value.outputTokens // 0 | n) |"))
+              + ["", "Total: \([$e[].value | (.inputTokens // 0)
+                    + (.cacheCreationInputTokens // 0)
+                    + (.cacheReadInputTokens // 0)
+                    + (.outputTokens // 0)] | add // 0 | n) tokens"
+                 + " in \(.num_turns // "?") turns,"
+                 + " \((.duration_ms // 0) / 60000 | floor) min"
+                 + " (API price equivalent:"
+                 + " $\(.total_cost_usd // 0 | . * 100 | round / 100))"]
+            | join("\n")' "${EXECUTION_FILE}")
+          if [ -z "${table}" ]; then
+            echo "No result message in the run log."
+            exit 0
+          fi
+          printf '## Token usage\n\n%s\n' "${table}" \
+            >> "${GITHUB_STEP_SUMMARY}"
+          delimiter="EOF_$(openssl rand -hex 16)"
+          {
+            echo "table<<${delimiter}"
+            echo "${table}"
+            echo "${delimiter}"
+          } >> "${GITHUB_OUTPUT}"
+          # The same numbers as one line of JSON, for the running total.
+          run=$(jq -c --arg run "${RUN_KEY}" --arg sha "${HEAD_SHA:0:7}" '
+            [.[] | select(.type == "result")] | last
+            | {run: $run, sha: $sha, cost: (.total_cost_usd // 0),
+               models: ((.modelUsage // {}) | map_values({
+                 i: (.inputTokens // 0),
+                 cw: (.cacheCreationInputTokens // 0),
+                 cr: (.cacheReadInputTokens // 0),
+                 o: (.outputTokens // 0)}))}' "${EXECUTION_FILE}")
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
+
+  # The only job with write access: it posts what the review returned and
+  # adds what it cost to the pull request description.
+  post:
+    needs: review
+    if: >-
+      always()
+      && (needs.review.outputs.result != ''
+      || needs.review.outputs.run != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post findings as one review
+        if: needs.review.outputs.result != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.review.outputs.result }}
+          USAGE: ${{ needs.review.outputs.usage }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          issues=$(jq -c '.issues // []' <<<"${RESULT}")
+          questions=$(jq -c '.questions // []' <<<"${RESULT}")
+          n_issues=$(jq length <<<"${issues}")
+          n_questions=$(jq length <<<"${questions}")
+          echo "issues: ${n_issues}, questions: ${n_questions}"
+          if [ "${n_issues}" -eq 0 ] && [ "${n_questions}" -eq 0 ]; then
+            echo "Nothing to report, so nothing is posted."
+            exit 0
+          fi
+
+          # The heading is the plugin's own. The next push's review reads
+          # this review back (Collect earlier findings), up to the usage
+          # marker.
+          # $1: the issues as an extra section (when inline comments fail).
+          summary() {
+            jq -rn --argjson i "${issues}" --argjson q "${questions}" \
+              --arg extra "${1:-}" --arg usage "${USAGE:-}" '
+              "## Code review\n\n"
+              + (if ($i | length) == 0 then "No issues found."
+                 elif $extra == "" then
+                   "Found \($i | length) issue(s), see the comments."
+                 else "Found \($i | length) issue(s):" end)
+              + (if $extra != "" then "\n\n" + $extra else "" end)
+              + (if ($q | length) > 0
+                 then "\n\n### Open questions\n\n"
+                      + ($q | map("- " + .) | join("\n"))
+                 else "" end)
+              + (if $usage != ""
+                 then "\n\n<!-- usage -->\n<details><summary>Token usage"
+                      + "</summary>\n\n" + $usage + "\n\n</details>"
+                 else "" end)'
+          }
+          inline=$(jq -c 'map({path, line, side: "RIGHT", body}
+            + (if (.start_line // .line) < .line
+               then {start_line, start_side: "RIGHT"} else {} end))' \
+            <<<"${issues}")
+
+          url="repos/${REPO}/pulls/${NUMBER}/reviews"
+          if jq -n --arg sha "${HEAD_SHA}" --arg body "$(summary)" \
+               --argjson comments "${inline}" \
+               '{commit_id: $sha, event: "COMMENT", body: $body,
+                 comments: $comments}' \
+             | gh api "${url}" --input - --silent; then
+            exit 0
+          fi
+
+          # GitHub rejects the whole review when one comment points
+          # outside the diff, so nothing was posted: put the issues in
+          # the review body instead.
+          echo "::warning::Inline comments rejected; posting them as text."
+          extra=$(jq -r 'map("**`\(.path):\(.line)`**\n\n\(.body)")
+            | join("\n\n---\n\n")' <<<"${issues}")
+          jq -n --arg sha "${HEAD_SHA}" --arg body "$(summary "${extra}")" \
+            '{commit_id: $sha, event: "COMMENT", body: $body}' \
+            | gh api "${url}" --input - --silent
+
+      # A section at the end of the pull request description sums the tokens
+      # and the API price equivalent of every review run on the pull request.
+      # The runs are kept as JSON in an HTML comment inside the section, so
+      # each run adds itself once (a re-run of the same run replaces it).
+      - name: Add the review cost to the pull request description
+        if: needs.review.outputs.run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_JSON: ${{ needs.review.outputs.run }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          url="repos/${REPO}/pulls/${NUMBER}"
+          body=$(gh api "${url}" --jq '.body // ""')
+          # The implementation cost: the Claude-Cost trailers that the
+          # local claude-commit-cost hook adds to commits.
+          commits=$(gh api "${url}/commits" --paginate \
+            --jq '.[] | {sha: .sha[:7], msg: .commit.message}' | jq -sc .)
+          new=$(jq -rn --arg body "${body}" --argjson run "${RUN_JSON}" \
+            --argjson commits "${commits}" '
+            def n: tostring
+              | if length > 3 then (.[:-3] | n) + "," + .[-3:] else . end;
+            def usd: (. * 100 | round) as $c
+              | "$\($c / 100 | floor)."
+                + ($c % 100 | tostring | if length < 2 then "0" + . else . end);
+            def sum: (.i // 0) + (.cw // 0) + (.cr // 0) + (.o // 0);
+            "<!-- claude-review-cost:start -->" as $start
+            | "<!-- claude-review-cost:end -->" as $end
+            | ($body | split($start)) as $a
+            | (if ($a | length) > 1
+               then ($a[1:] | join($start) | split($end)) as $r
+                 | {before: $a[0], inside: $r[0],
+                    after: ($r[1:] | join($end))}
+               else {before: (if $body == "" then "" else $body + "\n\n"
+                              end),
+                     inside: "", after: ""} end) as $p
+            | ((try ($p.inside
+                  | capture("<!-- claude-review-cost-data (?<d>[^\n]*) -->")
+                  | .d | fromjson) catch null) // {runs: []}) as $old
+            | ($old.runs // [] | map(select(.run != $run.run))
+               + [$run]) as $runs
+            | (reduce ($runs[].models | to_entries[]) as $e ({};
+                .[$e.key] |= {i: ((.i // 0) + ($e.value.i // 0)),
+                              cw: ((.cw // 0) + ($e.value.cw // 0)),
+                              cr: ((.cr // 0) + ($e.value.cr // 0)),
+                              o: ((.o // 0) + ($e.value.o // 0))})) as $m
+            | ($runs | map(.cost // 0) | add) as $cost
+            | ([$m[] | sum] | add // 0) as $tokens
+            | [$commits[] | . as $c | $c.msg | split("\n")[]
+                | capture("^Claude-Cost: \\$(?<usd>[0-9.]+)"
+                    + " \\((?<tok>[0-9,]+) tokens\\)")
+                | {sha: $c.sha, cost: (.usd | tonumber),
+                   tokens: (.tok | gsub(","; "") | tonumber)}] as $impl
+            | ($impl | map(.cost) | add // 0) as $icost
+            | ($impl | map(.tokens) | add // 0) as $itokens
+            | $p.before + $start + "\n"
+              + "<details><summary>Claude: \($icost + $cost | usd) at API"
+              + " prices. Implementation \($icost | usd) (\($impl | length)"
+              + " of \($commits | length) commits), review \($cost | usd)"
+              + " (\($runs | length) run(s))</summary>\n\n"
+              + "Implementation: \($itokens | n) tokens, from the"
+              + " `Claude-Cost` trailers of the commits"
+              + (if ($impl | length) > 0
+                 then ": " + ($impl | map("`\(.sha)` \(.cost | usd)")
+                   | join(", "))
+                 else "" end) + ".\n\n"
+              + "Review: \($tokens | n) tokens.\n\n"
+              + "| Model | Input | Cache write | Cache read | Output |\n"
+              + "|---|--:|--:|--:|--:|\n"
+              + ($m | to_entries | map("| \(.key) | \(.value.i | n)"
+                  + " | \(.value.cw | n) | \(.value.cr | n)"
+                  + " | \(.value.o | n) |\n") | join(""))
+              + "\nPer run: " + ($runs | map("`\(.sha)` \(.cost | usd)")
+                  | join(", ")) + "\n\n</details>\n"
+              + "<!-- claude-review-cost-data "
+              + ({runs: $runs} | tojson) + " -->\n"
+              + $end + $p.after')
+          if [ "${new}" = "${body}" ]; then
+            echo "The description is up to date."
+            exit 0
+          fi
+          jq -n --arg body "${new}" '{body: $body}' \
+            | gh api -X PATCH "${url}" --input - --silent
