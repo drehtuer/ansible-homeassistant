@@ -11,9 +11,12 @@ name: betterleaks
 # scans the whole history. Findings are redacted in the log.
 #
 # Configured by the repository: .betterleaks.toml (or .gitleaks.toml) for
-# rules and allowlists, .betterleaksignore (or .gitleaksignore) for the
-# fingerprints of accepted findings, `betterleaks:allow` on a line. Reproduce
-# with `betterleaks git . --redact -v` (in the BuildContainers images).
+# rules and filters, .betterleaksignore for the fingerprints of accepted
+# secret values (`printf '%s' "$SECRET" | betterleaks fingerprint`),
+# `betterleaks:allow` on a line. Reproduce with
+# `betterleaks git . --revision origin/main..HEAD --redact` (in the
+# BuildContainers images). Never add -v: since v2 it sends the findings to
+# their providers to validate them.
 "on":
   pull_request:
   push:
@@ -67,19 +70,24 @@ jobs:
         run: |
           set -euo pipefail
           betterleaks version
+          # Without --revision betterleaks scans HEAD and every branch and tag.
+          revision=()
           case "${EVENT}" in
-            pull_request) range="${PR_BASE}..${PR_HEAD}" ;;
+            pull_request) revision=(--revision "${PR_BASE}..${PR_HEAD}") ;;
             # A new branch has no "before" (all zeros): scan its history.
-            push) if [[ "${PUSH_BEFORE}" =~ ^0+$ ]]; then range="${PUSH_AFTER}"
-                  else range="${PUSH_BEFORE}..${PUSH_AFTER}"; fi ;;
-            *) range="--all" ;;
+            push) if [[ "${PUSH_BEFORE}" =~ ^0+$ ]]; then revision=(--revision "${PUSH_AFTER}")
+                  else revision=(--revision "${PUSH_BEFORE}..${PUSH_AFTER}"); fi ;;
           esac
-          # The repository's own config is loaded only when named: betterleaks
-          # does not pick it up from the target on its own.
+          # The repository's own config and ignore file are loaded only when
+          # named: betterleaks does not pick them up from the target on its own.
           config=()
           for c in .betterleaks.toml .gitleaks.toml; do
             if [[ -f "${c}" ]]; then config=(--config "${c}"); break; fi
           done
-          echo "Scanning ${range}"
-          betterleaks git . "${config[@]}" --no-banner --redact --verbose \
-            --log-opts="${range}"
+          if [[ -f .betterleaksignore ]]; then
+            config+=(--ignore-file .betterleaksignore)
+          fi
+          echo "Scanning ${revision[1]:-all branches and tags}"
+          # Findings print without a flag; it fails the job with exit code 1.
+          # No -v: in v2 it validates the findings with their providers.
+          betterleaks git . "${revision[@]}" "${config[@]}" --no-banner --redact
