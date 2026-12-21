@@ -1,0 +1,20 @@
+---
+# Run with prek (https://prek.j178.dev) or pre-commit; the config is valid
+# for both. The linters run from the project's .venv, so the hooks use the
+# versions locked in uv.lock -- the same ones `invoke lint` and CI use.
+repos:
+  - repo: local
+    hooks:
+      - id: yamllint
+        name: yamllint
+        entry: uv run yamllint --strict
+        language: system
+        types: [yaml]
+        exclude: ^(vendor|openspec)/
+
+      - id: ansible-lint
+        name: ansible-lint
+        entry: uv run ansible-lint
+        language: system
+        pass_filenames: false
+        files: ^(playbooks|roles|host_vars|inventory\.yml)

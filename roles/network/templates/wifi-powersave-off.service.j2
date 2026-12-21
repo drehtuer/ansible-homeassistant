@@ -1,0 +1,17 @@
+# Managed by Ansible (role network).
+#
+# The Pi's Wi-Fi chip drops connections with power saving on, and netplan
+# has no setting for it.
+[Unit]
+Description=Turn off Wi-Fi power saving on {{ network_wifi_interface }}
+BindsTo=sys-subsystem-net-devices-{{ network_wifi_interface }}.device
+After=sys-subsystem-net-devices-{{ network_wifi_interface }}.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/sbin/iw dev {{ network_wifi_interface }} set power_save off
+
+[Install]
+WantedBy=sys-subsystem-net-devices-{{ network_wifi_interface }}.device
+WantedBy=multi-user.target

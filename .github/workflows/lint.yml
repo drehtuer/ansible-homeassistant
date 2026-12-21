@@ -1,0 +1,38 @@
+---
+# This repository's own check: yamllint, ansible-lint and a syntax check of
+# every playbook, through `invoke lint` -- the same command a local run
+# uses. The other workflows here are managed by ansible-github.
+name: lint
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The playbooks use roles from the ansible-workstation submodule, so
+      # the syntax check needs it checked out.
+      # yamllint disable-line rule:line-length
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Install uv
+        # yamllint disable-line rule:line-length
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - run: uv sync --frozen
+      - run: uv run invoke lint

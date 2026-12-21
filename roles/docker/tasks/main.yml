@@ -1,0 +1,55 @@
+---
+# Runs after ansible-workstation's docker role, which installed Docker. Like
+# that role, this one reads daemon.json, changes only its own keys and
+# writes it back, so settings from the other role or by hand survive.
+#
+# Every container on this host uses host networking, so Docker gets no
+# bridge and leaves IP forwarding alone: the network role requires that
+# the host routes nothing between its interfaces.
+- name: Read the current daemon configuration
+  ansible.builtin.slurp:
+    src: "{{ docker_daemon_config }}"
+  register: docker_daemon_current
+  failed_when: false
+
+- name: Configure log rotation and networking of the daemon
+  vars:
+    docker_daemon_settings:
+      log-driver: json-file
+      log-opts:
+        max-size: "{{ docker_log_max_size }}"
+        max-file: "{{ docker_log_max_file | string }}"
+      bridge: none
+      ip-forward: false
+    docker_daemon_existing: >-
+      {{ docker_daemon_current.content | b64decode | from_json
+         if docker_daemon_current.content is defined else {} }}
+  ansible.builtin.copy:
+    content: >
+      {{ docker_daemon_existing | combine(docker_daemon_settings)
+         | to_nice_json }}
+    dest: "{{ docker_daemon_config }}"
+    mode: "0644"
+  notify: Restart the docker daemon
+
+- name: Start docker
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Apply the daemon configuration now
+  ansible.builtin.meta: flush_handlers
+
+# The first start of the Docker package, before this role configured it,
+# switched IPv4 forwarding on; nothing switches it off until a reboot.
+- name: Read IPv4 forwarding
+  ansible.builtin.command: sysctl -n net.ipv4.ip_forward
+  register: docker_ip_forward
+  changed_when: false
+  check_mode: false
+
+- name: Switch IPv4 forwarding off
+  ansible.builtin.command: sysctl -w net.ipv4.ip_forward=0
+  when: docker_ip_forward.stdout | trim != '0'
+  changed_when: true

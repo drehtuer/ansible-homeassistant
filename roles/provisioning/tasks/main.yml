@@ -1,0 +1,59 @@
+---
+# Guards only: nothing here changes the host, so every task also runs in
+# check mode. Every other playbook runs this role first, so a run against
+# the wrong machine stops before its first change.
+
+# The model string ends with a NUL byte, which `trim` does not remove.
+- name: Read the board model
+  ansible.builtin.slurp:
+    src: /proc/device-tree/model
+  register: provisioning_model_raw
+
+- name: Assert that the host is a Raspberry Pi 4
+  vars:
+    provisioning_model: >-
+      {{ provisioning_model_raw.content | b64decode
+         | regex_replace('\x00', '') | trim }}
+  ansible.builtin.assert:
+    that:
+      - provisioning_model is match('Raspberry Pi 4 ')
+    fail_msg: >-
+      This repository configures a Raspberry Pi 4; this host reports
+      "{{ provisioning_model }}".
+    quiet: true
+
+- name: Assert 64-bit Ubuntu 26.04
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version == "26.04"
+      - ansible_facts.architecture == "aarch64"
+    fail_msg: >-
+      Supported is 64-bit Ubuntu 26.04; this host runs
+      {{ ansible_facts.distribution }}
+      {{ ansible_facts.distribution_version }}
+      ({{ ansible_facts.architecture }}).
+    quiet: true
+
+# The host is designed to run without an SD card (README, "First boot").
+- name: Assert that the root file system is not on the SD card
+  vars:
+    provisioning_root: >-
+      {{ (ansible_facts.mounts | selectattr('mount', 'equalto', '/')
+          | first).device }}
+  ansible.builtin.assert:
+    that:
+      - "'mmcblk' not in provisioning_root"
+    fail_msg: >-
+      The root file system is on {{ provisioning_root }}, the SD card. Write
+      the OS to the USB disk and boot from it -- see README.adoc, "First
+      boot".
+    quiet: true
+
+# `become` runs sudo without a password. Without this check a missing
+# NOPASSWD rule shows up as a confusing failure in the first real task.
+- name: Check that sudo works without a password
+  become: false
+  ansible.builtin.command: sudo -n true
+  changed_when: false
+  check_mode: false

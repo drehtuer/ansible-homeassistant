@@ -1,0 +1,114 @@
+# Design
+
+## Context
+
+Builds on `add-base-system`: Ubuntu Server 26.04 LTS, Docker from the
+Ubuntu archive (shared `ansible-workstation` role) with log rotation, the
+provisioning guards, the root file system on the USB disk. Home Assistant's
+supported installation types are Home Assistant OS (whole device), Supervised
+and Container; this host runs other services, so it is Container, which has
+no add-on store and no Supervisor. The FRITZ!SmartHome and Philips Hue
+integrations are built into Home Assistant Core and need only network
+access to the FRITZ!Box and the Hue bridge.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Recreating either container, or rebuilding the host, never loses Home
+  Assistant state that is on the disk.
+- No credentials anywhere in the repository.
+- Leave room for the audio stack: Bluetooth, sound devices and D-Bus stay
+  with the host.
+
+**Non-Goals:**
+- Configuring integrations, users or dashboards from Ansible: they live in
+  Home Assistant's `.storage` and are set up in the UI once; a backup and
+  restore change will cover rebuilds later.
+- HTTPS or remote access from outside the home network.
+- MQTT authentication or TLS: the broker never leaves loopback.
+
+## Decisions
+
+### One Compose project per role, under /srv
+
+```
+/srv/homeassistant/compose.yaml   (role home_assistant, templated)
+/srv/homeassistant/config/        (Home Assistant's /config, never templated)
+/srv/mosquitto/compose.yaml       (role mqtt_broker)
+/srv/mosquitto/config/mosquitto.conf
+/srv/mosquitto/data/              (persistence)
+```
+
+Deployed with `community.docker.docker_compose_v2` (pinned in
+`requirements.yml`), which recreates a service only when its definition
+changed. Alternative considered: one Compose project for both. Rejected:
+separate roles and playbooks can then be run and reasoned about
+independently, matching the one-role-per-capability layout.
+
+### Home Assistant container
+
+- Image `ghcr.io/home-assistant/home-assistant:<version>@sha256:<digest>`,
+  set in the role's defaults with a `# renovate:` comment so a custom
+  Renovate regex manager updates version and digest together.
+- `network_mode: host`: needed for mDNS/zeroconf and SSDP discovery; ports
+  are not published in host mode (port 8123 is HA's own listener).
+- Not `privileged`, no `devices`, no `/run/dbus` mount. Without D-Bus Home
+  Assistant's Bluetooth integration (part of `default_config`) cannot reach
+  BlueZ, which is the intent: the adapter belongs to the audio player. The
+  resulting log message is accepted and noted in `README.adoc`.
+- Volumes: `/srv/homeassistant/config:/config`, `/etc/localtime:/etc/localtime:ro`;
+  environment `TZ` from the host's time zone.
+- `restart: unless-stopped`.
+- `configuration.yaml` is created by Home Assistant on first start. The
+  role creates only the directory (owner root, as the image runs as root),
+  never files inside it.
+
+Alternative considered: the linuxserver.io image. Rejected: the official
+image is what Home Assistant documents and supports for Container installs.
+
+### Mosquitto container
+
+- Image `eclipse-mosquitto:<version>@sha256:<digest>`, Renovate-managed
+  like Home Assistant's.
+- `network_mode: host` with `listener 1883 127.0.0.1` and
+  `allow_anonymous true` in `mosquitto.conf`. Host networking means the
+  listener binds the host's loopback directly, with no Docker port
+  publishing and no iptables rules. Alternative considered: bridge network
+  with `127.0.0.1:1883:1883` published. Equivalent reachability, but Home
+  Assistant would then connect through Docker's proxy; host mode is simpler.
+- `persistence true`, `persistence_location /mosquitto/data/`, mounted from
+  `/srv/mosquitto/data`. The image runs Mosquitto as uid/gid 1883, so the
+  role makes `data/` owned by 1883.
+- `restart: unless-stopped`. A changed `mosquitto.conf` restarts the
+  container.
+
+### Integration setup is documented, not automated
+
+`README.adoc` gets a "Home Assistant first start" section: onboarding at
+`http://<hostname>.local:8123`, then add FRITZ!SmartHome (FRITZ!Box address
+and a FRITZ!Box user with smart-home permission, entered in the UI only),
+Philips Hue (press the bridge's link button), and MQTT (broker
+`127.0.0.1`, port 1883, no credentials).
+
+## Risks / Trade-offs
+
+- [Pi 4 with 2 GB RAM] → Home Assistant Core uses a few hundred MB; the
+  recorder's SQLite database lives on the USB disk. Memory is checked in
+  the integration task; if tight, `recorder.purge_keep_days` is lowered in
+  the UI.
+- [Renovate is not set up for this repository yet] → `.github/renovate.json5`
+  (added by `add-base-system`) gets the image managers here; enabling the Renovate app for the repository is a
+  manual step noted in `README.adoc`. Until then, digests are bumped by
+  hand.
+- [Anonymous MQTT on loopback lets any local process publish] → Accepted:
+  every process on the host is deployed by this repository; nothing else
+  runs there.
+- [Home Assistant needs an integration the Container install cannot
+  provide (an add-on)] → Out of scope; add-ons are separate containers and
+  would be a change of their own.
+
+## Migration Plan
+
+Run after `add-base-system` on the Pi: `mqtt_broker` then `home_assistant`
+(or `site.yml`). Rollback: `docker compose down` in the role's directory;
+`/srv/homeassistant/config` stays.

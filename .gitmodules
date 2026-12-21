@@ -1,0 +1,3 @@
+[submodule "vendor/ansible-workstation"]
+	path = vendor/ansible-workstation
+	url = https://github.com/drehtuer/ansible-workstation.git

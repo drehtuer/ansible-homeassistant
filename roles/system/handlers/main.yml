@@ -1,0 +1,10 @@
+---
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+
+# cmdline.txt is read by the firmware at boot only.
+- name: Reboot the host
+  ansible.builtin.reboot:
+    msg: Rebooting for a changed kernel command line

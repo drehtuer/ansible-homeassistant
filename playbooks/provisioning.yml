@@ -1,0 +1,7 @@
+---
+# The guards on their own: is this a Pi 4 on Ubuntu 26.04, booted from USB,
+# with passwordless sudo? Every other playbook runs them first as well.
+- name: Check the host
+  hosts: all
+  roles:
+    - provisioning

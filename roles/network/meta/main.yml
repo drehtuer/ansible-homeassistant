@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    The Pi's links: an Ethernet rescue port with link-local addresses only,
+    Wi-Fi restricted to one band with power saving off, mDNS on both.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []

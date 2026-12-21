@@ -1,0 +1,5 @@
+# Managed by Ansible (role system). snapd is removed from this host to save
+# memory; a negative priority keeps any package from pulling it back in.
+Package: snapd
+Pin: release a=*
+Pin-Priority: -1

@@ -1,0 +1,14 @@
+---
+# Docker from ansible-workstation's role (vendor/), without adding anyone
+# to the root-equivalent docker group, then this repository's settings.
+- name: Configure Docker
+  hosts: all
+  # The shared roles are referenced by path on purpose (ansible.cfg,
+  # roles_path): a name lookup could pick this repository's role of the
+  # same name instead.
+  roles:
+    - provisioning
+    - role: ../vendor/ansible-workstation/roles/docker # noqa: role-name[path]
+      vars:
+        docker_manage_group: false
+    - docker

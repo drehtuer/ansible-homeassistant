@@ -1,0 +1,53 @@
+# Proposal
+
+## Why
+
+The Pi's main job is home automation: Home Assistant controls the FRITZ!
+smart-home power sockets (through the existing FRITZ!Box) and the Philips
+Hue lights and plugs (through the existing Hue bridge), from a web UI on the
+local network. The audio change (`add-audio-player`) also needs a message
+channel between Home Assistant and the host, and an MQTT broker provides it
+without giving the container access to the host or storing SSH keys.
+
+## What Changes
+
+- Home Assistant runs as a Docker container (Home Assistant "Container"
+  installation) with host networking, reachable from the LAN on port 8123.
+  Its configuration directory lives on the host's USB disk.
+- A Mosquitto MQTT broker runs as a second container, reachable only from
+  the host itself (loopback), with no credentials.
+- Both container images are pinned by digest; updates arrive as repository
+  changes.
+- Home Assistant does not use the Pi's Bluetooth adapter; the audio change
+  owns it.
+- `README.adoc` documents the one-time steps done in the Home Assistant UI:
+  onboarding, adding the FRITZ!SmartHome, Philips Hue and MQTT
+  integrations. Ansible deploys the services; it does not configure
+  integrations, whose state lives in Home Assistant's own storage.
+- Requires `add-base-system` (Docker, provisioning guards).
+- Backups of the Home Assistant configuration are out of scope: a later
+  change, once Home Assistant and the audio player work.
+
+## Capabilities
+
+### New Capabilities
+
+- `home-assistant`: the Home Assistant container: how it runs, where its
+  state lives, how it is reached, and which host resources it may use.
+- `mqtt-broker`: the local MQTT broker shared by Home Assistant and host
+  services, and who can reach it.
+
+### Modified Capabilities
+
+None.
+
+## Impact
+
+- New roles `home_assistant` and `mqtt_broker`, playbooks
+  `playbooks/home_assistant.yml` and `playbooks/mqtt_broker.yml`, added to
+  `playbooks/site.yml` after `docker`.
+- New host directories under `/srv` (on the USB disk).
+- `.github/renovate.json5` (from `add-base-system`) extended so image digests are
+  updated by pull request, as in the owner's other repositories.
+- Verified on the Pi: the web UI from a LAN device, discovery of the
+  FRITZ!Box and the Hue bridge, and a round trip through MQTT.

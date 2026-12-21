@@ -1,0 +1,10 @@
+---
+# Everything, in order. Each playbook also runs on its own.
+- name: System
+  ansible.builtin.import_playbook: system.yml
+
+- name: Network
+  ansible.builtin.import_playbook: network.yml
+
+- name: Docker
+  ansible.builtin.import_playbook: docker.yml

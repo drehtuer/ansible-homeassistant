@@ -1,0 +1,98 @@
+---
+# Runs after the shared base role, which refreshed the package lists and
+# upgraded the installed packages.
+
+- name: Check whether an upgrade asked for a reboot
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: system_reboot_required
+
+- name: Reboot for the upgraded packages
+  ansible.builtin.reboot:
+    msg: Rebooting after a package upgrade
+  when: system_reboot_required.stat.exists
+
+# --- USB storage quirks -------------------------------------------------
+# cmdline.txt is one line. The usb-storage.quirks= parameter is removed
+# and added back from system_usb_storage_quirks, so the rest of the line
+# stays as the image wrote it.
+- name: Read the kernel command line
+  ansible.builtin.slurp:
+    src: "{{ system_cmdline }}"
+  register: system_cmdline_raw
+
+- name: Set the USB storage quirks
+  vars:
+    system_cmdline_current: >-
+      {{ system_cmdline_raw.content | b64decode | trim }}
+    system_cmdline_rest: >-
+      {{ system_cmdline_current.split()
+         | reject('match', 'usb-storage\.quirks=') | join(' ') }}
+    system_cmdline_wanted: >-
+      {{ system_cmdline_rest
+         ~ ((' usb-storage.quirks=' ~ (system_usb_storage_quirks | join(',')))
+            if system_usb_storage_quirks | length > 0 else '') }}
+  ansible.builtin.copy:
+    content: "{{ system_cmdline_wanted }}\n"
+    dest: "{{ system_cmdline }}"
+    mode: "0644"
+  when: system_cmdline_wanted != system_cmdline_current
+  notify: Reboot the host
+
+# --- snapd --------------------------------------------------------------
+- name: Remove snapd
+  ansible.builtin.apt:
+    name: snapd
+    state: absent
+    purge: true
+    autoremove: true
+
+- name: Keep snapd from being installed again
+  ansible.builtin.copy:
+    src: no-snapd.pref
+    dest: /etc/apt/preferences.d/no-snapd.pref
+    mode: "0644"
+
+# --- cloud-init ---------------------------------------------------------
+# It applied Imager's settings at first boot. Left on, it could render the
+# network configuration again and undo the network role's changes.
+- name: Read the cloud-init status
+  ansible.builtin.command: cloud-init status
+  register: system_cloud_init
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Assert that cloud-init has finished its first boot
+  ansible.builtin.assert:
+    that:
+      - >-
+        system_cloud_init.rc == 127
+        or 'status: done' in system_cloud_init.stdout
+        or 'status: disabled' in system_cloud_init.stdout
+    fail_msg: >-
+      cloud-init has not finished ("{{ system_cloud_init.stdout | trim }}").
+      Wait for the first boot to complete, or check `cloud-init status
+      --long` on the Pi.
+    quiet: true
+
+- name: Disable cloud-init
+  ansible.builtin.copy:
+    content: "# Managed by Ansible (role system): first boot is done.\n"
+    dest: /etc/cloud/cloud-init.disabled
+    mode: "0644"
+  when: system_cloud_init.rc != 127
+
+# --- Journal ------------------------------------------------------------
+- name: Create the journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Keep the journal on disk
+  ansible.builtin.template:
+    src: journald-persistent.conf.j2
+    dest: /etc/systemd/journald.conf.d/50-persistent.conf
+    mode: "0644"
+  notify: Restart journald

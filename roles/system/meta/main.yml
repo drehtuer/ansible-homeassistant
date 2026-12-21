@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    Host-wide settings of the Pi: reboot when an upgrade requires it, USB
+    storage quirks, no snapd, cloud-init off after first boot, persistent
+    journal.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []
