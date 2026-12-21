@@ -1,0 +1,123 @@
+---
+# Order matters: the rescue port is configured and applied before anything
+# touches Wi-Fi, so a Wi-Fi change that goes wrong still leaves a way in.
+
+- name: Install avahi and iw
+  ansible.builtin.apt:
+    name:
+      - avahi-daemon
+      - iw
+    state: present
+
+# allow-interfaces would hide the host on one of its links.
+- name: Announce the host name on every interface
+  ansible.builtin.lineinfile:
+    path: /etc/avahi/avahi-daemon.conf
+    regexp: '^\s*allow-interfaces\s*='
+    state: absent
+  notify: Restart avahi
+
+- name: Enable avahi
+  ansible.builtin.systemd_service:
+    name: avahi-daemon
+    enabled: true
+    state: started
+
+# The rescue port must never become a router into the home LAN. Docker
+# would turn IPv4 forwarding on; the docker role tells it not to.
+- name: Read the forwarding settings
+  ansible.builtin.command: >-
+    sysctl -n net.ipv4.ip_forward net.ipv6.conf.all.forwarding
+  register: network_forwarding
+  changed_when: false
+  check_mode: false
+
+- name: Assert that the host forwards nothing
+  ansible.builtin.assert:
+    that:
+      - network_forwarding.stdout_lines | map('trim') | unique == ['0']
+    fail_msg: >-
+      IPv4 or IPv6 forwarding is on (net.ipv4.ip_forward,
+      net.ipv6.conf.all.forwarding = {{ network_forwarding.stdout_lines
+      | join(', ') }}); the host must not route between its interfaces.
+    quiet: true
+
+# --- Wi-Fi power saving -------------------------------------------------
+# Installed before any netplan change, so the handlers that re-apply it
+# after `netplan apply` find the unit.
+- name: Install the unit that turns Wi-Fi power saving off
+  ansible.builtin.template:
+    src: wifi-powersave-off.service.j2
+    dest: /etc/systemd/system/wifi-powersave-off.service
+    mode: "0644"
+  notify: power saving unit changed
+
+- name: Enable the power saving unit
+  ansible.builtin.systemd_service:
+    name: wifi-powersave-off.service
+    enabled: true
+    daemon_reload: true
+
+# --- Rescue port --------------------------------------------------------
+- name: Configure the rescue port
+  ansible.builtin.template:
+    src: 60-rescue.yaml.j2
+    dest: /etc/netplan/60-rescue.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: netplan changed
+
+- name: Apply the rescue port before touching Wi-Fi
+  ansible.builtin.meta: flush_handlers
+
+# --- Wi-Fi band ---------------------------------------------------------
+# The access point's definition, passphrase included, is cloud-init's
+# 50-cloud-init.yaml. Only the network names are taken from it, under
+# no_log, so the passphrase never reaches the output or the logs.
+- name: Read the Wi-Fi network names
+  ansible.builtin.command: >-
+    netplan get network.wifis.{{ network_wifi_interface }}.access-points
+  register: network_wifi_access_points
+  changed_when: false
+  check_mode: false
+  no_log: true
+  when: network_wifi_band | length > 0
+
+- name: Restrict Wi-Fi to one band
+  vars:
+    # The names only: the mapping's values hold the passphrase.
+    network_wifi_ssids: >-
+      {{ ((network_wifi_access_points.stdout | from_yaml) or {}) | list }}
+  when: network_wifi_band | length > 0
+  block:
+    - name: Assert that a Wi-Fi network is configured
+      ansible.builtin.assert:
+        that:
+          - network_wifi_ssids | length > 0
+        fail_msg: >-
+          No Wi-Fi network is configured for {{ network_wifi_interface }}.
+          Set it in Raspberry Pi Imager at first boot (README.adoc, "First
+          boot"), or set network_wifi_band to "" to leave Wi-Fi alone.
+        quiet: true
+
+    - name: Write the band restriction
+      ansible.builtin.template:
+        src: 61-wifi-band.yaml.j2
+        dest: /etc/netplan/61-wifi-band.yaml
+        owner: root
+        group: root
+        mode: "0600"
+      notify: netplan changed
+
+- name: Remove the band restriction
+  ansible.builtin.file:
+    path: /etc/netplan/61-wifi-band.yaml
+    state: absent
+  notify: netplan changed
+  when: network_wifi_band | length == 0
+
+# If this leaves Wi-Fi down, the run fails here; log in through the rescue
+# port and fix it there (README.adoc, "Rescue port").
+- name: Apply the Wi-Fi configuration
+  ansible.builtin.meta: flush_handlers

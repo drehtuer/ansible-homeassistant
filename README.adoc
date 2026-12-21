@@ -1,0 +1,257 @@
+= ansible-homeassistant
+:toc: left
+:toclevels: 2
+:sectnums:
+:icons: font
+
+Ansible configuration for a Raspberry Pi 4 (2 GB) that runs Home Assistant
+and plays audio. A new disk or a new Pi 4 is set up again with the steps in
+<<first-boot>> and one playbook run.
+
+The Pi runs Ubuntu Server 26.04 LTS, the same OS as the owner's other
+machines. General-purpose roles come from
+https://github.com/drehtuer/ansible-workstation[ansible-workstation]
+(submodule `vendor/ansible-workstation`), and user settings (dotfiles, SSH
+configuration) from the separate chezmoi repository. This repository holds
+only what is specific to the Pi, Home Assistant and audio.
+
+No secret is stored in this repository, encrypted or not. The user,
+password, SSH key and Wi-Fi passphrase are set once, in Raspberry Pi Imager.
+
+Plans and requirements live in `openspec/`.
+
+== Layout
+
+[cols="1,3",options="header"]
+|===
+| Path | Purpose
+
+| `inventory.yml`
+| The one host, `yogsothoth`, reached as `yogsothoth.local` over mDNS.
+
+| `host_vars/yogsothoth.yml`
+| Settings for this Pi; see <<variables>>.
+
+| `playbooks/`
+| One playbook per concern; `site.yml` runs them all in order.
+
+| `roles/`
+| This repository's roles: `provisioning` (guards), `system`, `network`,
+`docker`.
+
+| `vendor/ansible-workstation/`
+| Git submodule. Its `base`, `shell`, `chezmoi` and `docker` roles are used
+unchanged, referenced by path from the playbooks.
+
+| `tasks.py`
+| The `invoke` tasks.
+
+| `openspec/`
+| Specifications and change proposals.
+|===
+
+== Toolchain
+
+Needs https://docs.astral.sh/uv/[uv]. ansible-core and the linters are
+pinned in `pyproject.toml` and `uv.lock`.
+
+[source,bash]
+----
+git clone --recurse-submodules https://github.com/drehtuer/ansible-homeassistant.git
+cd ansible-homeassistant
+uv sync --frozen
+----
+
+In a clone made without `--recurse-submodules`, fetch the submodule with
+`git submodule update --init`.
+
+[cols="1,3",options="header"]
+|===
+| Task | What it does
+
+| `uv run invoke ping`
+| Checks that Ansible reaches the Pi.
+
+| `uv run invoke run-playbook --playbook=playbooks/<name>.yml`
+| Runs one playbook. `--check` makes it a dry run with a diff. Without
+`--playbook` it runs `playbooks/site.yml`.
+
+| `uv run invoke lint`
+| yamllint, ansible-lint and a syntax check of every playbook. CI runs the
+same in `.github/workflows/lint.yml`.
+|===
+
+Playbooks connect over SSH as your local user name, or as the user that
+`~/.ssh/config` names for `yogsothoth.local`. That must be the user created
+in Imager.
+
+`prek install` sets up the same linters as a Git pre-commit hook.
+
+=== Updating ansible-workstation
+
+The submodule stays at its pinned commit until it is moved here. Renovate
+opens a pull request for each new commit of ansible-workstation. Before
+merging one, run the affected playbooks with `--check` against the Pi.
+
+To move it by hand:
+
+[source,bash]
+----
+git -C vendor/ansible-workstation pull origin main
+git add vendor/ansible-workstation
+----
+
+[#first-boot]
+== First boot
+
+The Pi boots from the USB3 disk; there is no SD card in normal operation.
+The playbooks refuse to run on a system that booted from an SD card.
+
+. *Bootloader, once per Pi.* In Raspberry Pi Imager, choose _Misc utility
+images → Bootloader (Pi 4 family) → USB Boot_ and write it to a spare SD
+card. Boot the Pi from it, wait until the green LED blinks steadily, then
+power off and remove the SD card. This also updates the bootloader, which
+Ubuntu requires to be recent enough.
+. *Operating system.* In Imager, choose _Other general-purpose OS → Ubuntu →
+Ubuntu Server 26.04 LTS (64-bit)_ and the USB3 disk as storage. Under
+_Edit settings_ set:
+** hostname `yogsothoth`,
+** user name and password (the user name Ansible connects as),
+** _Enable SSH_ with your public key only,
+** Wi-Fi network, passphrase and country,
+** time zone and keyboard layout.
+. Connect the disk to a USB3 port (blue) and boot. Wait a few minutes for
+cloud-init to finish the first boot.
+. Log in once over SSH and check that sudo works without a password:
+`sudo -n true`. The playbooks need it.
+. Run `uv run invoke ping`. If `yogsothoth.local` does not resolve yet,
+the server image does not announce itself over mDNS; the network playbook
+installs that. Run it once by IP address (from your router's device list):
+`uv run ansible-playbook playbooks/site.yml -e ansible_host=<IP address>`.
+. Run `uv run invoke run-playbook` (all of `site.yml`), then apply your
+dotfiles (<<chezmoi>>).
+
+=== USB adapters that fail under UAS
+
+Some USB-SATA adapters fail under the Pi 4's UAS driver (I/O errors, a very
+slow disk). Find the adapter's IDs with `lsusb` and add them to
+`system_usb_storage_quirks` in `host_vars/yogsothoth.yml` with the flag `u`,
+which turns UAS off for that adapter, e.g. `"152d:0578:u"`. The system
+playbook adds the parameter to `/boot/firmware/cmdline.txt` and reboots.
+
+If the disk does not boot at all because of it, connect it to another
+computer and add `usb-storage.quirks=152d:0578:u` (with your IDs) to the one
+line in `cmdline.txt` on its boot partition.
+
+[#chezmoi]
+== chezmoi
+
+The system playbook installs chezmoi but never runs it. Dotfiles and SSH
+configuration come from the chezmoi repository; after the first playbook run,
+log in as the Imager user and follow that repository's installer
+(`install.sh`). It asks for the passphrase of its age key, which therefore
+never passes through Ansible.
+
+== Playbooks
+
+Every playbook first runs the `provisioning` role. It changes nothing and
+stops the run unless the host is a Raspberry Pi 4 with 64-bit Ubuntu 26.04,
+its root file system is not on the SD card, and sudo works without a
+password.
+
+[cols="1,3",options="header"]
+|===
+| Playbook | What it does
+
+| `system.yml`
+| ansible-workstation's `base` (package lists refreshed, installed packages
+upgraded with `apt upgrade` — never removing one — and the base packages),
+`shell` (tmux, fzf, ripgrep, ...) and `chezmoi` roles; then reboots if an
+upgrade asked for it, sets the USB storage quirks, removes snapd and keeps
+it from coming back, disables cloud-init once the first boot is done, and
+keeps the systemd journal on disk.
+
+| `network.yml`
+| The rescue port, Wi-Fi restricted to one band, Wi-Fi power saving off,
+and mDNS (`avahi-daemon`) on every interface; see <<rescue-port>>.
+
+| `docker.yml`
+| Docker and Compose from the Ubuntu archive (ansible-workstation's
+`docker` role; no user is added to the `docker` group), with container logs
+rotated. Docker gets no bridge network and leaves IP forwarding off: every
+container on this host uses host networking.
+
+| `site.yml`
+| All of the above, in that order.
+|===
+
+Ubuntu's automatic security updates (`unattended-upgrades`) stay as
+shipped. They do not reboot the Pi; the next run of `system.yml` does if an
+update needs it.
+
+[#variables]
+=== Variables
+
+Set in `host_vars/yogsothoth.yml`; the defaults are in each role's
+`defaults/main.yml`.
+
+[cols="2,1,3",options="header"]
+|===
+| Variable | Default | Meaning
+
+| `system_usb_storage_quirks`
+| `[]`
+| USB storage quirks, `"<vendor>:<product>:<flags>"`; see <<first-boot>>.
+
+| `system_journal_max_use`
+| `500M`
+| Disk space the persistent journal may use.
+
+| `network_wifi_band`
+| `5GHz`
+| Band the Wi-Fi network is restricted to: `5GHz`, `2.4GHz`, or `""` for
+both. 5 GHz keeps Wi-Fi off the radio that Bluetooth shares and away from
+the noise of USB3.
+
+| `docker_log_max_size`
+| `10m`
+| Size at which a container's log file is rotated.
+
+| `docker_log_max_file`
+| `3`
+| Number of log files kept per container.
+|===
+
+[#rescue-port]
+== Rescue port
+
+The Ethernet port is a way in when Wi-Fi is down. It has link-local
+addresses only: no DHCP client, no DHCP server, no gateway, no DNS. A cable
+from it into the home switch is harmless, and the Pi never routes between
+its Ethernet and Wi-Fi.
+
+. Connect a laptop to the Pi's Ethernet port with a cable.
+. Wait until the laptop has given itself a link-local address
+(`169.254.x.x`). On Windows this takes up to a minute, after its DHCP
+request has timed out.
+. `ssh <user>@yogsothoth.local`
+. If the name does not resolve, use the Pi's IPv6 link-local address with
+the laptop's interface, e.g. `ssh <user>@fe80::...%eth0`. `ip -6 neigh`
+(Linux) or `netsh interface ipv6 show neighbors` (Windows) lists it after
+a ping to `ff02::1%<interface>`.
+
+Test this once before the first run of `network.yml` that changes Wi-Fi. If
+a Wi-Fi change leaves the Pi offline, log in this way and fix or remove
+`/etc/netplan/61-wifi-band.yaml`, then run `sudo netplan apply`.
+
+How it is set up:
+
+* `/etc/netplan/60-rescue.yaml`: the Ethernet port's link-local
+configuration. It overrides what cloud-init wrote for the port.
+* `/etc/netplan/61-wifi-band.yaml`: the band restriction for the Wi-Fi
+network Imager configured. It holds the network's name only; the
+passphrase stays in cloud-init's `50-cloud-init.yaml`, which the playbook
+never edits.
+* `wifi-powersave-off.service`: turns Wi-Fi power saving off at boot and
+after every network change; the Pi's Wi-Fi chip drops connections with it
+on.

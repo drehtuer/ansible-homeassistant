@@ -1,0 +1,7 @@
+---
+# Named apart from ansible-workstation's "Restart docker" handler, which is
+# in the same play.
+- name: Restart the docker daemon
+  ansible.builtin.systemd_service:
+    name: docker
+    state: restarted

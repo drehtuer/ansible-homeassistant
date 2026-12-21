@@ -1,0 +1,7 @@
+---
+# Rotation of container logs; the json-file driver rotates nothing unless
+# told to.
+docker_log_max_size: 10m
+docker_log_max_file: 3
+
+docker_daemon_config: /etc/docker/daemon.json

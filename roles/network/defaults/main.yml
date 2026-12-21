@@ -1,0 +1,8 @@
+---
+# The band the Wi-Fi access point is restricted to, as netplan spells it:
+# "5GHz" or "2.4GHz". Empty allows both. 5 GHz keeps Wi-Fi off the radio
+# that Bluetooth shares and away from the noise of USB3.
+network_wifi_band: 5GHz
+
+network_wifi_interface: wlan0
+network_rescue_interface: eth0

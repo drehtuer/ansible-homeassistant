@@ -1,0 +1,20 @@
+# Managed by Ansible (role network).
+#
+# The rescue port: link-local IPv4 and IPv6 only. A laptop connected by
+# cable assigns itself a link-local address too and reaches the Pi by
+# <hostname>.local. No DHCP client and no DHCP server, so a cable into the
+# home switch hands out nothing; no gateway and no DNS, so no traffic for
+# the LAN or the internet ever leaves through this port. `optional` keeps
+# boot from waiting for a cable.
+#
+# This file overrides what cloud-init wrote for the interface in
+# 50-cloud-init.yaml: netplan merges the files in order, later values win.
+network:
+  version: 2
+  ethernets:
+    {{ network_rescue_interface }}:
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      link-local: [ipv4, ipv6]
+      optional: true

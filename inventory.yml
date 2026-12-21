@@ -1,0 +1,9 @@
+---
+# One host: the Raspberry Pi 4. It is reached by its mDNS name, so the
+# inventory holds no address. The SSH user is not set here: it is the local
+# user name, or whatever ~/.ssh/config (from the chezmoi repository) says
+# for this host.
+all:
+  hosts:
+    yogsothoth:
+      ansible_host: yogsothoth.local

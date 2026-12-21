@@ -1,0 +1,5 @@
+# Managed by Ansible (role system).
+# Logs survive a reboot for debugging, within a fixed disk budget.
+[Journal]
+Storage=persistent
+SystemMaxUse={{ system_journal_max_use }}

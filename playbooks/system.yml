@@ -1,0 +1,16 @@
+---
+# Base packages, shell tools and chezmoi from ansible-workstation (vendor/,
+# used unchanged), then the Pi's own host-wide settings. Dotfiles are not
+# applied here: that is the chezmoi repository's installer, run by hand
+# (README.adoc, "chezmoi").
+- name: Configure the system
+  hosts: all
+  # The shared roles are referenced by path on purpose (ansible.cfg,
+  # roles_path): a name lookup could pick this repository's role of the
+  # same name instead.
+  roles:
+    - provisioning
+    - role: ../vendor/ansible-workstation/roles/base # noqa: role-name[path]
+    - role: ../vendor/ansible-workstation/roles/shell # noqa: role-name[path]
+    - role: ../vendor/ansible-workstation/roles/chezmoi # noqa: role-name[path]
+    - system

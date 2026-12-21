@@ -1,0 +1,27 @@
+// Renovate: opens a pull request when something pinned here has a newer
+// upstream version. Nothing reaches the Pi until the pull request is
+// merged and the playbook is run.
+//
+// What it reads:
+//
+//   * The ansible-workstation submodule (vendor/), whose roles the
+//     playbooks use. A new commit there arrives as a pull request that
+//     moves the submodule; review it and run the playbooks with
+//     `--check` before merging.
+//   * The Python toolchain in pyproject.toml + uv.lock.
+//   * GitHub Actions, pinned by commit SHA with the release as a comment.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    'helpers:pinGitHubActionDigests',
+  ],
+  timezone: 'Europe/Berlin',
+  labels: ['dependencies'],
+  osvVulnerabilityAlerts: true,
+
+  // Off by default in Renovate. See the header.
+  'git-submodules': {
+    enabled: true,
+  },
+}

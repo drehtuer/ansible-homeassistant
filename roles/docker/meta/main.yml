@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    Docker settings of the Pi on top of ansible-workstation's docker role:
+    rotated container logs, host networking only, no IP forwarding.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []

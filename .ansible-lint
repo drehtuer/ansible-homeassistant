@@ -1,0 +1,14 @@
+---
+profile: production
+
+# vendor/: the shared roles of ansible-workstation, linted in that
+# repository. .github/: workflows, checked by GitHub and actionlint.
+exclude_paths:
+  - .venv/
+  - .ansible/
+  - .github/
+  - vendor/
+  - openspec/
+
+warn_list:
+  - experimental

@@ -1,0 +1,8 @@
+---
+# The rescue port first, then Wi-Fi. Test the rescue port with a cable once
+# before the first run that changes Wi-Fi (README.adoc, "Rescue port").
+- name: Configure the network
+  hosts: all
+  roles:
+    - provisioning
+    - network

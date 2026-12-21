@@ -1,0 +1,10 @@
+---
+# Kernel quirk flags for USB storage adapters that fail under the UAS
+# driver, as "<vendor>:<product>:<flags>" (`lsusb` shows the IDs; flag `u`
+# disables UAS). Added to cmdline.txt as one usb-storage.quirks= parameter.
+system_usb_storage_quirks: []
+
+# Disk space the persistent systemd journal may use.
+system_journal_max_use: 500M
+
+system_cmdline: /boot/firmware/cmdline.txt

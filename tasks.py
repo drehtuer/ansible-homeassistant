@@ -1,0 +1,68 @@
+"""Task runner for ansible-homeassistant.
+
+Every check CI performs is a task here, so CI and a local machine run the
+same commands. Run with ``uv run invoke <task>``; the inventory, ``become``
+and the interpreter come from ``ansible.cfg``.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+from invoke import Context, Exit, task
+
+ROOT = Path(__file__).parent.resolve()
+
+
+def attached(*cmd: str) -> None:
+    """Run a command attached to this terminal and fail like it did.
+
+    Not through ``c.run``: Invoke relays the terminal through a pty of its
+    own, and SSH host-key prompts behind that relay misbehave. Started
+    directly, Ansible talks to the terminal itself.
+    """
+    result = subprocess.run(cmd, cwd=ROOT, check=False)
+    if result.returncode != 0:
+        raise Exit(code=result.returncode)
+
+
+@task
+def ping(c: Context) -> None:
+    """Check that Ansible reaches the Pi and can run Python there."""
+    attached("ansible", "all", "-m", "ansible.builtin.ping")
+
+
+@task(
+    name="run-playbook",
+    help={
+        "playbook": "Playbook to run, e.g. playbooks/network.yml.",
+        "check": "Dry run: change nothing and show the diff.",
+    },
+)
+def run_playbook(
+    c: Context, playbook: str = "playbooks/site.yml", check: bool = False
+) -> None:
+    """Run one playbook against the Pi."""
+    if not (ROOT / playbook).is_file():
+        raise Exit(f"No such playbook: {playbook}", code=2)
+    cmd = ["ansible-playbook", playbook]
+    if check:
+        cmd += ["--check", "--diff"]
+    attached(*cmd)
+
+
+@task
+def lint(c: Context) -> None:
+    """Lint the YAML and the Ansible content of this repository.
+
+    vendor/ is excluded by the linters' own configuration: the shared roles
+    are linted in their own repository.
+    """
+    c.run("yamllint --strict .", pty=True)
+    c.run("ansible-lint", pty=True)
+    for playbook in sorted((ROOT / "playbooks").glob("*.yml")):
+        c.run(
+            f"ansible-playbook --syntax-check {playbook.relative_to(ROOT)}",
+            pty=True,
+        )

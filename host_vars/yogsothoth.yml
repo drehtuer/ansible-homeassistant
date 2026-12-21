@@ -1,0 +1,14 @@
+---
+# Settings for this Pi. Every variable is documented in README.adoc, with
+# its default in the role that uses it.
+
+# Kernel quirk flags for a USB-SATA adapter that misbehaves under UAS, as
+# "<vendor>:<product>:<flags>" strings, e.g. "152d:0578:u". Empty: none.
+system_usb_storage_quirks: []
+
+# The Wi-Fi band the access point is restricted to: "5GHz", "2.4GHz", or
+# "" for both.
+network_wifi_band: 5GHz
+
+# Disk space the persistent systemd journal may use.
+system_journal_max_use: 500M
