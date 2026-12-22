@@ -8,7 +8,7 @@
 - [x] 1.4 Add `tasks.py` with `ping`, `run-playbook` (with `--check` adding `--diff`) and `lint`; verify `invoke --list` shows all three
 - [x] 1.5 Add `.yamllint`, `.ansible-lint` (both excluding `vendor/`) and `.pre-commit-config.yaml` (prek hooks for yamllint and ansible-lint); verify `invoke lint` passes and reports nothing from `vendor/`
 - [x] 1.6 Add `.github/renovate.json5` (the owner's usual location) with the `git-submodules` manager enabled; verify with `renovate-config-validator`
-- [ ] 1.7 Add `.github/workflows/lint.yml` (checkout with submodules, `uv sync --frozen`, `invoke lint`) without editing the managed workflows; verify it passes on the branch's pull request
+- [x] 1.7 Add `.github/workflows/lint.yml` (checkout with submodules, `uv sync --frozen`, `invoke lint`) without editing the managed workflows; verify it passes on the branch's pull request
 - [x] 1.8 Write the toolchain and usage section of `README.adoc` (clone with submodules, `uv sync`, invoke tasks, moving the submodule); verify `asciidoctor --failure-level WARN` renders it without warnings
 
 ## 2. Provisioning guards and first boot
