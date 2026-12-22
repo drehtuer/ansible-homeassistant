@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    Home Assistant from its official image as a Compose project: host
+    networking for discovery, configuration on the host, no privileges,
+    devices or D-Bus.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []

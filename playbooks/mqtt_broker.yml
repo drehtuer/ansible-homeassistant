@@ -1,0 +1,10 @@
+---
+# The MQTT broker on the loopback address, shared by Home Assistant and the
+# host's services. Needs Docker (docker.yml) and the collections from
+# requirements.yml (`invoke collections`; `invoke run-playbook` installs
+# them first).
+- name: Run the MQTT broker
+  hosts: all
+  roles:
+    - provisioning
+    - mqtt_broker

@@ -1,0 +1,19 @@
+# Managed by Ansible (role mqtt_broker).
+#
+# `docker compose` in this directory manages the broker by hand, e.g.
+# `sudo docker compose logs`. `docker compose down` removes the container;
+# the retained messages stay in data/.
+name: mosquitto
+
+services:
+  mosquitto:
+    image: {{ mqtt_broker_image }}
+    container_name: mosquitto
+    # The listener binds the host's loopback directly (mosquitto.conf): no
+    # published ports, no Docker proxy, no iptables rules.
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      # Read-only: the broker never writes its configuration.
+      - {{ mqtt_broker_dir }}/config:/mosquitto/config:ro
+      - {{ mqtt_broker_dir }}/data:/mosquitto/data

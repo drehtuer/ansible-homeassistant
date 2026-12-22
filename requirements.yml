@@ -1,0 +1,11 @@
+---
+# Ansible collections the playbooks use, pinned to one version each.
+# `uv run invoke collections` installs them into .ansible/collections
+# (ansible.cfg, collections_path); `invoke lint` and `invoke run-playbook`
+# do that first, so CI and a fresh clone need no extra step. Renovate opens
+# a pull request for a new release.
+collections:
+  # docker_compose_v2, which deploys the Compose projects of the
+  # mqtt_broker and home_assistant roles.
+  - name: community.docker
+    version: 5.4.2

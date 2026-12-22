@@ -1,0 +1,11 @@
+---
+# Mosquitto reads its configuration at start only. The file is mounted, not
+# part of the Compose definition, so Compose does not see the change and
+# would not recreate the container for it.
+- name: Restart the MQTT broker
+  community.docker.docker_compose_v2:
+    project_src: "{{ mqtt_broker_dir }}"
+    state: restarted
+  # Skipped like the task "Start the broker" in a check run that would
+  # write the Compose file: on a new host there is no project to restart.
+  when: not (ansible_check_mode and mqtt_broker_compose is changed)
