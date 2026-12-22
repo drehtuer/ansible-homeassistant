@@ -245,6 +245,18 @@ def props_changed(path: str, interface: str, changed: dict) -> Message:
         ),
         (
             props_changed(
+                ADAPTER, "org.bluez.Adapter1", {"Powered": Variant("b", True)}
+            ),
+            Event.APPEARED,
+        ),
+        (
+            props_changed(
+                ADAPTER, "org.bluez.Adapter1", {"Powered": Variant("b", False)}
+            ),
+            None,
+        ),
+        (
+            props_changed(
                 "/org/bluez/hci1",
                 "org.bluez.Adapter1",
                 {"Discoverable": Variant("b", False)},

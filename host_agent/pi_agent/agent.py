@@ -205,9 +205,28 @@ class Agent:
         """bluetoothd (re)started: it forgot the agent and the window.
 
         Hidden first: if registering fails, the adapter is still closed.
+        Hidden again after: registering an agent with an IO capability
+        makes BlueZ switch the adapter to bondable, which is its Pairable
+        property (adapter_set_io_capability; seen on the Pi with BlueZ
+        5.85: Pairable went true at every agent start).
+
+        Right after bluetoothd starts, the adapter is not there or not
+        powered yet and hiding fails; registering needs only bluetoothd,
+        so it goes ahead, and the adapter's Powered signal brings the
+        agent back here to hide it (seen on the Pi after `systemctl
+        restart bluetooth`: the agent stayed unregistered before).
         """
-        await self._bluez.hide()
+        await self._hide_quietly()
         await self._bluez.register_agent()
+        await self._hide_quietly()
+
+    async def _hide_quietly(self) -> None:
+        """Hide the adapter; one that is not ready yet is a warning."""
+        try:
+            await self._bluez.hide()
+        except BluezError as error:
+            kind = getattr(error, "type", "")
+            log.warning("Adapter not ready to hide yet: %s %s", kind, error)
 
     async def _check_adapter(self) -> None:
         """End the window if the adapter has closed by itself."""

@@ -156,6 +156,10 @@ def classify(message: Message, adapter_path: str) -> Event | None:
     ):
         interface, changed = body[0], unwrap(body[1])
         if interface == ADAPTER and message.path == adapter_path:
+            # Powered on (after bluetoothd started, AutoEnable): only now
+            # can the adapter be hidden, so the start-up work runs again.
+            if changed.get("Powered") is True:
+                return Event.APPEARED
             closed = changed.get("Discoverable") is False or (
                 changed.get("Pairable") is False
             )

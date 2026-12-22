@@ -100,7 +100,7 @@ def test_start_hides_the_adapter_and_publishes_states(
     clock: FakeClock,
 ) -> None:
     async def body(h: Harness, agent: Agent) -> None:
-        assert h.bluez.names()[:2] == ["hide", "register_agent"]
+        assert h.bluez.names()[:3] == ["hide", "register_agent", "hide"]
         assert h.mqtt.last(PAIRING) == "OFF"
         assert h.json(ERRORS) == {"count": 0, "recent": []}
         assert h.json(BLUETOOTH) == {"paired": [], "connected": []}
@@ -214,6 +214,26 @@ def test_bluez_restart_closes_the_window(clock: FakeClock) -> None:
         assert h.bluez.names().count("hide") >= 1
 
     scenario(clock, body)
+
+
+def test_bluez_appeared_registers_even_if_the_adapter_is_not_ready(
+    clock: FakeClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Right after bluetoothd starts the adapter cannot be hidden yet; the
+    # agent must still register, and the failure is only a warning.
+    async def body(h: Harness, agent: Agent) -> None:
+        h.bluez.fail.add("hide")
+        h.bluez.calls.clear()
+        agent.on_bluez_event(Event.APPEARED)
+        await settle()
+        adapter_calls = [
+            n for n in h.bluez.names() if n != "managed_objects"
+        ]
+        assert adapter_calls == ["hide", "register_agent", "hide"]
+
+    with caplog.at_level("WARNING", logger="pi_agent.agent"):
+        scenario(clock, body)
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
 
 def test_bluez_gone_closes_the_window(clock: FakeClock) -> None:
