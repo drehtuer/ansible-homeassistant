@@ -1,0 +1,12 @@
+---
+# Home Assistant as a container. Needs Docker (docker.yml) and the
+# collections from requirements.yml (`invoke collections`; `invoke
+# run-playbook` installs them first). Its MQTT integration connects to the
+# broker of mqtt_broker.yml, which therefore runs first in site.yml; the
+# integrations themselves are added in the UI (README.adoc, "Home Assistant
+# first start").
+- name: Run Home Assistant
+  hosts: all
+  roles:
+    - provisioning
+    - home_assistant

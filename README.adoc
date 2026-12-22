@@ -37,7 +37,11 @@ Plans and requirements live in `openspec/`.
 
 | `roles/`
 | This repository's roles: `provisioning` (guards), `system`, `network`,
-`docker`, `audio_output`, `bluetooth_sink`, `upnp_renderer`.
+`docker`, `mqtt_broker`, `home_assistant`, `audio_output`,
+`bluetooth_sink`, `upnp_renderer`.
+
+| `requirements.yml`
+| The Ansible collections the playbooks use (`community.docker`), pinned.
 
 | `vendor/ansible-workstation/`
 | Git submodule. Its `base`, `shell`, `chezmoi` and `docker` roles are used
@@ -68,6 +72,12 @@ In a clone made without `--recurse-submodules`, fetch the submodule with
 [cols="1,3",options="header"]
 |===
 | Task | What it does
+
+| `uv run invoke collections`
+| Installs the collections pinned in `requirements.yml` into
+`.ansible/collections`, the only collection path `ansible.cfg` names. The
+two tasks below run it first; run it yourself before calling
+`ansible-playbook` directly.
 
 | `uv run invoke ping`
 | Checks that Ansible reaches the Pi.
@@ -101,6 +111,29 @@ git -C vendor/ansible-workstation pull origin main
 git add vendor/ansible-workstation
 ----
 
+[#image-updates]
+=== Updating the container images
+
+The images of Home Assistant and the MQTT broker are pinned by version and
+digest in `home_assistant_image` and `mqtt_broker_image` (<<variables>>).
+Renovate opens one pull request per image that moves both; the
+`community.docker` collection in `requirements.yml` is updated the same
+way. After merging, run the image's playbook: it pulls the new image and
+recreates the container, which keeps its state on the host.
+
+Renovate reads `.github/renovate.json5` only once the Renovate GitHub app is
+enabled for this repository, a one-time step in the app's settings on
+GitHub. Until then, bump an image by hand: look up the digest of the new
+tag with
+
+[source,bash]
+----
+docker buildx imagetools inspect ghcr.io/home-assistant/home-assistant:<version>
+----
+
+and replace version and digest in the role's `defaults/main.yml`. Keep the
+`# renovate:` comment above the variable: it is how Renovate finds it.
+
 [#first-boot]
 == First boot
 
@@ -127,9 +160,11 @@ cloud-init to finish the first boot.
 . Run `uv run invoke ping`. If `yogsothoth.local` does not resolve yet,
 the server image does not announce itself over mDNS; the network playbook
 installs that. Run it once by IP address (from your router's device list):
+`uv run invoke collections`, then
 `uv run ansible-playbook playbooks/site.yml -e ansible_host=<IP address>`.
 . Run `uv run invoke run-playbook` (all of `site.yml`), then apply your
-dotfiles (<<chezmoi>>).
+dotfiles (<<chezmoi>>) and set up Home Assistant in its UI
+(<<home-assistant-first-start>>).
 
 === USB adapters that fail under UAS
 
@@ -137,11 +172,15 @@ Some USB-SATA adapters fail under the Pi 4's UAS driver (I/O errors, a very
 slow disk). Find the adapter's IDs with `lsusb` and add them to
 `system_usb_storage_quirks` in `host_vars/yogsothoth.yml` with the flag `u`,
 which turns UAS off for that adapter, e.g. `"152d:0578:u"`. The system
-playbook adds the parameter to `/boot/firmware/cmdline.txt` and reboots.
+playbook adds the parameter to the kernel command line and reboots.
 
-If the disk does not boot at all because of it, connect it to another
-computer and add `usb-storage.quirks=152d:0578:u` (with your IDs) to the one
-line in `cmdline.txt` on its boot partition.
+Ubuntu's Pi image keeps the kernel and its command line in `current/` on the
+boot partition (and in `new/` while a freshly installed kernel waits for its
+trial boot); the `cmdline.txt` at the top of the partition is not read. If
+the disk does not boot at all because of it, connect it to another computer
+and add `usb-storage.quirks=152d:0578:u` (with your IDs) to the one line in
+`current/cmdline.txt` on its boot partition, and in `new/cmdline.txt` if
+that exists.
 
 [#chezmoi]
 == chezmoi
@@ -168,7 +207,8 @@ password.
 upgraded with `apt upgrade` — never removing one — and the base packages),
 `shell` (tmux, fzf, ripgrep, ...) and `chezmoi` roles; then reboots if an
 upgrade asked for it, sets the USB storage quirks, removes snapd and keeps
-it from coming back, disables cloud-init once the first boot is done, and
+it from coming back, disables cloud-init once the first boot has finished
+(also when it finished with an error), and
 keeps the systemd journal on disk.
 
 | `network.yml`
@@ -180,6 +220,17 @@ and mDNS (`avahi-daemon`) on every interface; see <<rescue-port>>.
 `docker` role; no user is added to the `docker` group), with container logs
 rotated. Docker gets no bridge network and leaves IP forwarding off: every
 container on this host uses host networking.
+
+| `mqtt_broker.yml`
+| The Mosquitto MQTT broker as a container, on the loopback address only;
+see <<mqtt-broker>>.
+
+| `home_assistant.yml`
+| Home Assistant as a container, on port 8123; see <<home-assistant>>.
+
+| `site.yml`
+| All of the above, in that order. The three audio playbooks below run on
+their own for now; they join `site.yml` together with the host agent.
 
 | `audio_output.yml`
 | The HiFiBerry DAC+ as the only sound card (`config.txt`, then a reboot),
@@ -194,9 +245,6 @@ the `player` user and its PipeWire, at a fixed output level; see
 | mpd and upmpdcli (from its author's PPA): a UPnP/DLNA and OpenHome
 renderer, and the player Home Assistant uses; see <<upnp-renderer>>. Needs
 `audio_output.yml` first.
-
-| `site.yml`
-| All of the above, in that order.
 |===
 
 Ubuntu's automatic security updates (`unattended-upgrades`) stay as
@@ -234,6 +282,23 @@ the noise of USB3.
 | `docker_log_max_file`
 | `3`
 | Number of log files kept per container.
+
+| `mqtt_broker_image`
+| `eclipse-mosquitto:<version>@sha256:<digest>`
+| The broker's image, pinned by version and digest; see <<image-updates>>.
+
+| `mqtt_broker_dir`
+| `/srv/mosquitto`
+| The broker's Compose project, configuration and data.
+
+| `home_assistant_image`
+| `ghcr.io/home-assistant/home-assistant:<version>@sha256:<digest>`
+| Home Assistant's official image, pinned by version and digest; see
+<<image-updates>>.
+
+| `home_assistant_dir`
+| `/srv/homeassistant`
+| Home Assistant's Compose project and configuration directory.
 
 | `audio_output_hifiberry_overlay`
 | `hifiberry-dacplus-std`
@@ -297,13 +362,103 @@ How it is set up:
 
 * `/etc/netplan/60-rescue.yaml`: the Ethernet port's link-local
 configuration. It overrides what cloud-init wrote for the port.
-* `/etc/netplan/61-wifi-band.yaml`: the band restriction for the Wi-Fi
-network Imager configured. It holds the network's name only; the
-passphrase stays in cloud-init's `50-cloud-init.yaml`, which the playbook
-never edits.
+* `/etc/netplan/61-wifi-band.yaml`: the Wi-Fi network Imager configured,
+restricted to one band. netplan does not merge an access point defined in
+two files -- the later definition replaces the earlier one whole -- so this
+file repeats the network from cloud-init's `50-cloud-init.yaml` in full,
+passphrase included, readable by root only like that file. The playbook
+copies it under `no_log`, so the passphrase never appears in its output,
+and never edits `50-cloud-init.yaml`, which stays the source: change the
+Wi-Fi there, then re-run `network.yml`.
 * `wifi-powersave-off.service`: turns Wi-Fi power saving off at boot and
 after every network change; the Pi's Wi-Fi chip drops connections with it
 on.
+
+[#mqtt-broker]
+== MQTT broker
+
+Mosquitto runs as the container `mosquitto` and is the channel between
+Home Assistant and the services on the host.
+
+* Address: `127.0.0.1`, port `1883`, plain MQTT. It listens on the
+loopback address only: processes on the Pi, Home Assistant included,
+reach it; no other device on the network does.
+* No user name, no password and no TLS. Anonymous clients are accepted
+because nothing outside the Pi can connect, and every process on the Pi
+is deployed by this repository.
+* Retained messages are kept in `/srv/mosquitto/data` and survive a restart
+of the broker.
+
+The host has no MQTT clients installed; the image's are used through
+`docker exec`, e.g. to publish a retained message and read it back:
+
+[source,bash]
+----
+sudo docker exec mosquitto mosquitto_pub -h 127.0.0.1 -t test -m hi -r
+sudo docker exec mosquitto mosquitto_sub -h 127.0.0.1 -t test -C 1
+sudo docker exec mosquitto mosquitto_pub -h 127.0.0.1 -t test -r -n
+----
+
+The last command clears the retained message again.
+
+Files: `/srv/mosquitto/compose.yaml` (the Compose project),
+`/srv/mosquitto/config/mosquitto.conf` (written by the playbook; a change
+restarts the broker) and `/srv/mosquitto/data/` (the broker's database).
+`sudo docker compose down` in `/srv/mosquitto` removes the container and
+keeps the data.
+
+[#home-assistant]
+== Home Assistant
+
+Home Assistant runs as the container `homeassistant`, from the official
+image (the "Container" installation: no Supervisor, no add-ons). It shares
+the host's network, so it discovers devices over mDNS and SSDP and serves
+its UI on port 8123 of the Pi's own addresses.
+
+Its configuration directory is `/srv/homeassistant/config` on the USB
+disk: users, integrations, dashboards, history and `configuration.yaml`.
+The playbook creates the directory and never writes a file in it, so a
+re-run or a recreated container keeps everything set up in the UI.
+`sudo docker compose down` in `/srv/homeassistant` removes the container
+and keeps the configuration. Backups of it are not set up yet.
+
+The container is not privileged and gets no devices and no access to the
+host's D-Bus: the Bluetooth adapter and the sound devices belong to the
+audio player.
+
+[#home-assistant-first-start]
+=== Home Assistant first start
+
+Integrations are set up once in the UI, not by Ansible: their settings and
+credentials stay in Home Assistant's own storage.
+
+. *Onboarding.* Open `http://yogsothoth.local:8123` from a device on the
+home network (the first start takes a few minutes), create the owner
+account and set the home's location.
+. *FRITZ!SmartHome.* The FRITZ!Box is offered as a discovered device under
+_Settings → Devices & services_; otherwise add the integration
+_AVM FRITZ!SmartHome_ with the host `fritz.box`. It asks for a FRITZ!Box
+user with the _Smart Home_ permission (created under _System →
+FRITZ!Box Users_ in the FRITZ!Box); its password is entered here only.
+. *Philips Hue.* The bridge is offered as a discovered device; otherwise
+add the integration _Philips Hue_. Press the link button on the bridge
+when asked.
+. *MQTT.* Add the integration _MQTT_ with broker `127.0.0.1`, port `1883`,
+and no user name or password (<<mqtt-broker>>).
+
+Expected in the log: the Bluetooth integration, which Home Assistant loads
+by default, reports that it finds no Bluetooth adapter, because the
+container has no D-Bus access. That is intended; Home Assistant must not
+claim the adapter.
+
+The Pi 4 has 2 GB of RAM. If memory gets tight, keep less history: lower
+`purge_keep_days` under `recorder:` in
+`/srv/homeassistant/config/configuration.yaml` (default 10 days). That file
+is Home Assistant's and yours; the playbook never touches it.
+
+New Home Assistant versions arrive as pull requests; see
+<<image-updates>>, which also covers enabling Renovate for this
+repository.
 
 [#audio-output]
 == Audio output

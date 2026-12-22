@@ -9,6 +9,11 @@
 //     moves the submodule; review it and run the playbooks with
 //     `--check` before merging.
 //   * The Python toolchain in pyproject.toml + uv.lock.
+//   * The Ansible collections in requirements.yml (built-in manager).
+//   * The container images in the roles' defaults/main.yml: a variable
+//     below a `# renovate: datasource=docker` comment holding
+//     `<image>:<tag>@sha256:<digest>`. Version and digest are updated
+//     together in one pull request (custom manager below).
 //   * GitHub Actions, pinned by commit SHA with the release as a comment.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
@@ -24,4 +29,19 @@
   'git-submodules': {
     enabled: true,
   },
+
+  customManagers: [
+    {
+      // The images of the mqtt_broker and home_assistant roles. Comment
+      // lines (a yamllint directive) may sit between the `renovate:`
+      // comment and the variable.
+      customType: 'regex',
+      description: 'Container images pinned in role defaults',
+      managerFilePatterns: ['/(^|/)roles/[^/]+/defaults/main\\.yml$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>[a-z-]+)\\n(?:\\s*#.*\\n)*\\s*[a-z_]+:\\s*"?(?<depName>[^\\s:@"]+):(?<currentValue>[^\\s@"]+)@(?<currentDigest>sha256:[a-f0-9]{64})"?',
+      ],
+      versioningTemplate: 'docker',
+    },
+  ],
 }

@@ -1,0 +1,12 @@
+---
+# The official Home Assistant image (the "Container" installation), pinned
+# by version and digest. Renovate updates both together
+# (.github/renovate.json5) from the `renovate:` comment; until it runs for
+# this repository, bump them by hand.
+# renovate: datasource=docker
+# yamllint disable-line rule:line-length
+home_assistant_image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+
+# The Compose project and Home Assistant's configuration directory, on the
+# USB disk.
+home_assistant_dir: /srv/homeassistant

@@ -1,0 +1,18 @@
+# Managed by Ansible (role mqtt_broker).
+#
+# The container shares the host's network stack, so this listener binds the
+# host's loopback address itself: Home Assistant (also on the host network)
+# and host services connect to 127.0.0.1:1883, and no other device on the
+# network can. That is also why no client needs a user name or password,
+# and why there is no TLS.
+listener 1883 127.0.0.1
+allow_anonymous true
+
+# Retained messages (Home Assistant's discovery and the host services'
+# state) survive a restart of the broker. Mosquitto writes the database at
+# shutdown and every autosave_interval (default 30 minutes).
+persistence true
+persistence_location /mosquitto/data/
+
+# To Docker's log, which the docker role rotates.
+log_dest stdout

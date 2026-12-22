@@ -1,0 +1,26 @@
+# Managed by Ansible (role home_assistant).
+#
+# `docker compose` in this directory manages Home Assistant by hand, e.g.
+# `sudo docker compose logs`. `docker compose down` removes the container;
+# everything Home Assistant knows stays in config/.
+name: homeassistant
+
+services:
+  homeassistant:
+    image: {{ home_assistant_image }}
+    container_name: homeassistant
+    # The host's network stack, for mDNS/zeroconf and SSDP discovery of the
+    # FRITZ!Box and the Hue bridge. Nothing is published: port 8123 is
+    # Home Assistant's own listener on the host's addresses.
+    network_mode: host
+    # Deliberately without `privileged`, `devices` and the /run/dbus mount
+    # that Home Assistant's documentation suggests: the Bluetooth adapter,
+    # the sound devices and D-Bus stay with the host and the audio player.
+    # The Bluetooth integration logs that it finds no adapter; that is
+    # expected (README.adoc, "Home Assistant first start").
+    restart: unless-stopped
+    environment:
+      TZ: {{ home_assistant_timezone.stdout | trim | to_json }}
+    volumes:
+      - {{ home_assistant_dir }}/config:/config
+      - /etc/localtime:/etc/localtime:ro

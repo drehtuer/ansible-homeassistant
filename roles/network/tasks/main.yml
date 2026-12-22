@@ -72,35 +72,43 @@
   ansible.builtin.meta: flush_handlers
 
 # --- Wi-Fi band ---------------------------------------------------------
-# The access point's definition, passphrase included, is cloud-init's
-# 50-cloud-init.yaml. Only the network names are taken from it, under
-# no_log, so the passphrase never reaches the output or the logs.
-- name: Read the Wi-Fi network names
-  ansible.builtin.command: >-
-    netplan get network.wifis.{{ network_wifi_interface }}.access-points
-  register: network_wifi_access_points
-  changed_when: false
-  check_mode: false
+# netplan does not merge an access point across files: a definition in a
+# later file replaces the earlier one whole. (Found on the Pi with netplan
+# 1.2: an access point carrying only `band` dropped the passphrase, and the
+# Pi fell off Wi-Fi; `netplan set` does the same.) So 61-wifi-band.yaml
+# holds each access point complete -- copied from cloud-init's file, which
+# stays the source and is never rewritten -- plus the band. The passphrase
+# passes through memory only, under no_log, and lands in a file as
+# root-only (0600) as the one it comes from. Reading the source file, not
+# netplan's merged view, means a broken band file is repaired, not copied.
+- name: Read the Wi-Fi configuration written at first boot
+  ansible.builtin.slurp:
+    src: "{{ network_wifi_source }}"
+  register: network_wifi_source_raw
   no_log: true
   when: network_wifi_band | length > 0
 
 - name: Restrict Wi-Fi to one band
   vars:
-    # The names only: the mapping's values hold the passphrase.
-    network_wifi_ssids: >-
-      {{ ((network_wifi_access_points.stdout | from_yaml) or {}) | list }}
+    network_wifi_access_points: >-
+      {{ (((network_wifi_source_raw.content | b64decode | from_yaml)
+           .network | default({})).wifis | default({}))
+         .get(network_wifi_interface, {}).get('access-points', {}) }}
   when: network_wifi_band | length > 0
   block:
     - name: Assert that a Wi-Fi network is configured
       ansible.builtin.assert:
         that:
-          - network_wifi_ssids | length > 0
+          - network_wifi_access_points | length > 0
         fail_msg: >-
-          No Wi-Fi network is configured for {{ network_wifi_interface }}.
-          Set it in Raspberry Pi Imager at first boot (README.adoc, "First
-          boot"), or set network_wifi_band to "" to leave Wi-Fi alone.
+          {{ network_wifi_source }} defines no Wi-Fi network for
+          {{ network_wifi_interface }}. Set it in Raspberry Pi Imager at
+          first boot (README.adoc, "First boot"), or set network_wifi_band
+          to "" to leave Wi-Fi alone.
         quiet: true
 
+    # no_log hides the diff too; diff: false keeps it out of --diff runs
+    # even if no_log is ever relaxed.
     - name: Write the band restriction
       ansible.builtin.template:
         src: 61-wifi-band.yaml.j2
@@ -108,6 +116,8 @@
         owner: root
         group: root
         mode: "0600"
+      no_log: true
+      diff: false
       notify: netplan changed
 
 - name: Remove the band restriction

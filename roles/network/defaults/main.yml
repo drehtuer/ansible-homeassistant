@@ -6,3 +6,8 @@ network_wifi_band: 5GHz
 
 network_wifi_interface: wlan0
 network_rescue_interface: eth0
+
+# The netplan file cloud-init wrote at first boot from Imager's Wi-Fi
+# settings. The band restriction copies its access points (they cannot be
+# amended from another file) and never rewrites it.
+network_wifi_source: /etc/netplan/50-cloud-init.yaml

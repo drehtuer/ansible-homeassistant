@@ -5,6 +5,12 @@
 # (README.adoc, "chezmoi").
 - name: Configure the system
   hosts: all
+  # unattended-upgrades holds the dpkg lock for many minutes after the
+  # first boot and on its daily run; wait for it instead of failing after
+  # apt's default 60 seconds. Applies to the shared roles' apt tasks too.
+  module_defaults:
+    ansible.builtin.apt:
+      lock_timeout: 1800
   # The shared roles are referenced by path on purpose (ansible.cfg,
   # roles_path): a name lookup could pick this repository's role of the
   # same name instead.

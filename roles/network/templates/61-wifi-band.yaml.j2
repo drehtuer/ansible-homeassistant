@@ -1,14 +1,12 @@
 # Managed by Ansible (role network).
 #
-# Restricts the Wi-Fi access point that cloud-init configured in
-# 50-cloud-init.yaml to one band. netplan merges this into that file's
-# definition, so the passphrase stays there and never appears here.
-network:
-  version: 2
-  wifis:
-    {{ network_wifi_interface }}:
-      access-points:
-{% for ssid in network_wifi_ssids %}
-        {{ ssid | to_json }}:
-          band: {{ network_wifi_band }}
-{% endfor %}
+# The Wi-Fi access points from {{ network_wifi_source }}, each restricted
+# to one band. netplan replaces an access point defined again in a later
+# file instead of merging it, so each one is repeated here in full,
+# passphrase included; that file stays the source (README.adoc, "Wi-Fi
+# band"). Remove this file and run `netplan apply` to undo the restriction.
+{{ {'network': {'version': 2, 'wifis': {network_wifi_interface: {
+     'access-points': dict(network_wifi_access_points.keys()
+       | zip(network_wifi_access_points.values()
+             | map('combine', {'band': network_wifi_band})))}}}}
+   | to_nice_yaml(indent=2, sort_keys=False) }}

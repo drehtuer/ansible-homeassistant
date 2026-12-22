@@ -1,0 +1,62 @@
+---
+# Runs after the docker playbook, which installed Docker and Compose.
+#
+# Layout (README.adoc, "MQTT broker"):
+#   /srv/mosquitto/compose.yaml           the Compose project
+#   /srv/mosquitto/config/mosquitto.conf  the broker's configuration
+#   /srv/mosquitto/data/                  persisted retained messages
+
+- name: Create the broker's directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ mqtt_broker_dir }}"
+    - "{{ mqtt_broker_dir }}/config"
+
+# The image starts as root and Mosquitto then drops to its own user, uid
+# and gid 1883, which must be able to write its database here. The image's
+# entry point chowns the directory to 1883 as well, so the two never fight.
+- name: Create the broker's data directory
+  ansible.builtin.file:
+    path: "{{ mqtt_broker_dir }}/data"
+    state: directory
+    owner: "1883"
+    group: "1883"
+    mode: "0750"
+
+- name: Configure the broker
+  ansible.builtin.template:
+    src: mosquitto.conf.j2
+    dest: "{{ mqtt_broker_dir }}/config/mosquitto.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the MQTT broker
+
+- name: Write the broker's Compose project
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ mqtt_broker_dir }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: mqtt_broker_compose
+
+# `docker compose up`: creates the container, or recreates it when its
+# definition changed (a new image digest, for instance), and otherwise
+# leaves it running. The image is pulled only when the pinned digest is
+# not on the host yet.
+- name: Start the broker
+  community.docker.docker_compose_v2:
+    project_src: "{{ mqtt_broker_dir }}"
+    state: present
+    pull: missing
+    remove_orphans: true
+  # A check run did not write the Compose file, so a dry run of `compose
+  # up` would read the old one, or none on a new host; the diff above
+  # already shows what changes.
+  when: not (ansible_check_mode and mqtt_broker_compose is changed)
