@@ -21,8 +21,8 @@ ManagedObjects = Mapping[str, Mapping[str, Mapping[str, Any]]]
 class Event(enum.Enum):
     """What a BlueZ signal means for the agent (``bluez.classify``)."""
 
-    # bluetoothd or the adapter (re)appeared: register the agent again,
-    # hide the adapter, close the window.
+    # bluetoothd or the adapter (re)appeared, or the adapter was powered
+    # on: register the agent again, hide the adapter, close the window.
     APPEARED = "appeared"
     # bluetoothd or the adapter went away.
     GONE = "gone"

@@ -16,8 +16,10 @@ services:
     # Deliberately without `privileged`, `devices` and the /run/dbus mount
     # that Home Assistant's documentation suggests: the Bluetooth adapter,
     # the sound devices and D-Bus stay with the host and the audio player.
-    # The Bluetooth integration logs that it finds no adapter; that is
-    # expected (README.adoc, "Home Assistant first start").
+    # The Bluetooth integration still detects the adapter -- Linux offers
+    # Bluetooth sockets in the host's network namespace -- but cannot use
+    # it without D-Bus and NET_ADMIN; it is disabled in the UI at first
+    # start (README.adoc, "Home Assistant first start").
     restart: unless-stopped
     environment:
       TZ: {{ home_assistant_timezone.stdout | trim | to_json }}

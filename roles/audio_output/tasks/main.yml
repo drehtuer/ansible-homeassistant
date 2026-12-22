@@ -47,12 +47,28 @@
     install_recommends: false
 
 # Only audio_output_user runs a sound server (defaults/main.yml).
-- name: Keep PipeWire from starting in every user's session
-  ansible.builtin.systemd_service:
-    name: "{{ item }}"
-    scope: global
-    enabled: false
+# systemctl directly: the systemd_service module reads the unit with
+# `systemctl --global show`, which systemd refuses ("--global is not
+# supported for this operation"); is-enabled and disable support it.
+- name: Read which PipeWire units start in every user's session
+  ansible.builtin.command:
+    argv: [systemctl, --global, is-enabled, "{{ item }}"]
   loop: "{{ audio_output_global_units_off }}"
+  register: audio_output_global_units
+  changed_when: false
+  # Non-zero for disabled, masked or (in check mode, before the packages
+  # exist) not-found; only "enabled" matters.
+  failed_when: false
+  check_mode: false
+
+- name: Keep PipeWire from starting in every user's session
+  ansible.builtin.command:
+    argv: [systemctl, --global, disable, "{{ item.item }}"]
+  loop: "{{ audio_output_global_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout | trim == 'enabled'
+  changed_when: true
 
 # --- config.txt ---------------------------------------------------------
 # Three changes in section [all]: on-board audio off, HDMI audio off, the
@@ -174,7 +190,9 @@
     shell: /usr/sbin/nologin
     group: "{{ audio_output_user }}"
     groups: "{{ audio_output_groups }}"
-    append: false
+    # Adds, never removes: other roles add groups of their own (host_agent:
+    # video), and an exact list here would take theirs away on every run.
+    append: true
   notify: Restart the player's user manager
 
 - name: Look up the player user
@@ -230,21 +248,24 @@
         state: started
       loop: "{{ audio_output_user_units }}"
 
-    # WirePlumber remembers the volume; set once, a re-run reads 1.00 and
-    # changes nothing. Retried: WirePlumber needs a moment after its start
-    # to find the card and pick it as the default sink.
-    - name: Read the volume of the default sink
-      ansible.builtin.command: wpctl get-volume @DEFAULT_AUDIO_SINK@
-      register: audio_output_sink_volume
+    # Retried: WirePlumber needs a moment after its start to find the card
+    # and pick it as the default sink. Until then inspect fails ("'-1' is
+    # not a valid ID"), while get-volume can already succeed -- so this
+    # read comes first and is the one that waits.
+    - name: Read the default sink
+      ansible.builtin.command: wpctl inspect @DEFAULT_AUDIO_SINK@
+      register: audio_output_sink
       changed_when: false
       check_mode: false
       retries: 10
       delay: 3
-      until: audio_output_sink_volume.rc == 0
+      until: audio_output_sink.rc == 0
 
-    - name: Read the default sink
-      ansible.builtin.command: wpctl inspect @DEFAULT_AUDIO_SINK@
-      register: audio_output_sink
+    # WirePlumber remembers the volume; set once, a re-run reads 1.00 and
+    # changes nothing.
+    - name: Read the volume of the default sink
+      ansible.builtin.command: wpctl get-volume @DEFAULT_AUDIO_SINK@
+      register: audio_output_sink_volume
       changed_when: false
       check_mode: false
 

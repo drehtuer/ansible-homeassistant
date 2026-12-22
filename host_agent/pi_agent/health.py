@@ -2,9 +2,9 @@
 
 Everything comes from /proc and /sys except the firmware's throttling
 flags, which ``vcgencmd get_throttled`` reports (package raspi-utils-core
-on Ubuntu 26.04; it needs the ``video`` group for /dev/vchiq). The
-Raspberry Pi kernel also exposes the same value in sysfs, which is the
-fallback. Each reading that fails is ``null`` in the document instead of
+on Ubuntu 26.04; it opens /dev/vcio, which the host_agent role gives to
+the ``video`` group). Some Raspberry Pi kernels also expose the value in
+sysfs, which is the fallback; Ubuntu 26.04's does not. Each reading that fails is ``null`` in the document instead of
 failing the others.
 
 The parsers are pure functions; ``HealthReader`` takes its paths and

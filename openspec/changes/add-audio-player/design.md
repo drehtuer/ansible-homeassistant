@@ -141,7 +141,12 @@ Pairing is gated in two places so neither alone must be perfect:
 1. Adapter properties: the agent sets `Pairable = false` and
    `Discoverable = false` on start and whenever the adapter (re)appears,
    and sets both true only while the window is open. BlueZ's own timeouts
-   close them even if the agent dies mid-window.
+   close them even if the agent dies mid-window. Found on the Pi (BlueZ
+   5.85): registering an agent switches the adapter to bondable, i.e.
+   `Pairable = true`, so the agent hides the adapter again after
+   registering; and right after bluetoothd starts the adapter is missing
+   or unpowered, so the agent registers anyway and hides it once the
+   adapter reports `Powered = true`.
 2. The agent registers itself as BlueZ's default pairing agent
    (`NoInputNoOutput`), accepts requests only while the window is open,
    rejects them otherwise, and marks a newly paired device `Trusted`.
@@ -197,8 +202,11 @@ config file (topic prefix, pairing window seconds, health interval, error
 count). Runtime dependencies are Ubuntu archive packages only: `python3-paho-mqtt`,
 `python3-dbus-next` (BlueZ over D-Bus, asyncio), `python3-mpd`,
 `python3-systemd` (journal). Health comes from `/sys` and `vcgencmd
-get_throttled` (from whichever package provides `vcgencmd` on 26.04,
-`libraspberrypi-bin` or `raspi-utils`); streams from `pw-dump` (JSON) and mpd status.
+get_throttled` (`raspi-utils-core` on 26.04); streams from `pw-dump` (JSON)
+and mpd status. `vcgencmd` opens `/dev/vcio`, which Ubuntu leaves
+root-only (no udev rule, and no sysfs `get_throttled` on its kernel); the
+`host_agent` role adds a udev rule giving it to the `video` group, which
+the audio user joins.
 
 MQTT layout (prefix `pi-agent/<hostname>`):
 

@@ -2,6 +2,12 @@
 # In this order: a restarted manager starts the agent with the new
 # groups, and the agent's own restart then finds it running.
 
+# Applies the udev rule to the existing /dev/vcio; udev applies it at
+# boot by itself.
+- name: Apply the mailbox device rule
+  ansible.builtin.command: udevadm trigger --action=change --sysname-match=vcio
+  changed_when: true
+
 # Restarts every user service of the audio user (PipeWire, mpd, ...) for
 # a moment; only needed once, when the group is first added.
 - name: Restart the audio user's manager
