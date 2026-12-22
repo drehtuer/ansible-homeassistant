@@ -190,7 +190,9 @@
     shell: /usr/sbin/nologin
     group: "{{ audio_output_user }}"
     groups: "{{ audio_output_groups }}"
-    append: false
+    # Adds, never removes: other roles add groups of their own (host_agent:
+    # video), and an exact list here would take theirs away on every run.
+    append: true
   notify: Restart the player's user manager
 
 - name: Look up the player user
