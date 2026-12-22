@@ -148,7 +148,9 @@ Runs after the shared `base`, `shell` and `chezmoi` roles:
 - `snapd` purged and pinned with an APT preference (`Pin-Priority: -1`) so
   no package pulls it back.
 - `/etc/cloud/cloud-init.disabled` created once `cloud-init status` reports
-  `done`.
+  that the first boot finished: `done`, or `error` when it ran to the end
+  but a module failed (on the first Pi, Imager's request to install
+  `avahi-daemon` failed; the network role installs it anyway).
 - Persistent journal: `/etc/systemd/journald.conf.d/50-persistent.conf`
   with `Storage=persistent` and `SystemMaxUse={{ system_journal_max_use }}`
   (default `500M`); journald restarted on change.
@@ -196,8 +198,12 @@ new `lint.yml` workflow checks out with submodules and runs `uv sync
   `--check` run.
 - [Some USB-SATA adapters fail under the UAS driver on the Pi 4] → A
   host variable `system_usb_storage_quirks` (default empty) is added to
-  `/boot/firmware/cmdline.txt` as `usb-storage.quirks=`; documented in the
-  first-boot section with how to find the adapter's ID.
+  the kernel command line as `usb-storage.quirks=`; documented in the
+  first-boot section with how to find the adapter's ID. Ubuntu 26.04 boots
+  through piboot-try (`os_prefix=current/`), so the line is
+  `/boot/firmware/current/cmdline.txt`, plus `new/cmdline.txt` while a new
+  kernel awaits its trial boot; flash-kernel copies `current/` into `new/`
+  on each kernel install. The top-level `cmdline.txt` is not read.
 - [A full upgrade on every run changes the system without review] →
   Accepted for a single appliance; the shared role's `safe` upgrade never
   removes packages.

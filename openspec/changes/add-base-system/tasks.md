@@ -15,7 +15,7 @@
 
 - [x] 2.1 Write the first-boot section of `README.adoc`: bootloader "USB Boot" utility image, Imager settings (Ubuntu Server 26.04 LTS 64-bit onto the USB3 disk, hostname, user, password, SSH key, Wi-Fi with country, time zone), checking `sudo -n true`, and the `system_usb_storage_quirks` fallback; verify it renders without warnings
 - [ ] 2.2 Implement the `provisioning` role asserting Raspberry Pi 4, Ubuntu 26.04 aarch64, a root file system not on `mmcblk`, and passwordless sudo, plus `playbooks/provisioning.yml`; verify `invoke run-playbook --playbook=playbooks/provisioning.yml` passes on the Pi
-- [ ] 2.3 Add `system_usb_storage_quirks` handling to `/boot/firmware/cmdline.txt` (no entry when the list is empty); verify `--check` reports no change with the default empty list
+- [ ] 2.3 Add `system_usb_storage_quirks` handling to `/boot/firmware/current/cmdline.txt` and, while it exists, `new/cmdline.txt` (no entry when the list is empty); verify `--check` reports no change with the default empty list
 - [ ] 2.4 Verify `invoke ping` reaches the freshly imaged Pi by `<hostname>.local` (if the image does not announce itself over mDNS yet, use its IP once and note it in the first-boot section until the network playbook has run)
 
 ## 3. System
@@ -23,7 +23,7 @@
 - [ ] 3.1 Add `playbooks/system.yml`: provisioning, then the shared `base`, `shell` and `chezmoi` roles by path, then the `system` role; verify `chezmoi --version` and `tmux -V` work on the Pi after a run
 - [ ] 3.2 Implement the `system` role's reboot when `/var/run/reboot-required` exists, waiting for SSH; verify a second run of `system.yml` reports `changed=0`
 - [ ] 3.3 Purge snapd and pin it to priority -1; verify `apt-cache policy snapd` shows the pin and `systemctl list-units 'snap*'` is empty after a reboot
-- [ ] 3.4 Disable cloud-init once `cloud-init status` reports `done`; verify after a reboot that `systemctl status cloud-init` shows it did not run and `/etc/netplan/50-cloud-init.yaml` is unchanged
+- [ ] 3.4 Disable cloud-init once `cloud-init status` reports it finished (`done`, or `error` after a failed module); verify after a reboot that `systemctl status cloud-init` shows it did not run and `/etc/netplan/50-cloud-init.yaml` is unchanged
 - [ ] 3.5 Add the persistent journal drop-in with `system_journal_max_use` (default `500M`) and restart journald on change; verify `journalctl --boot=-1` shows the previous boot after a reboot
 - [x] 3.6 Document the system playbook, its variables and the chezmoi step (the chezmoi repository's `install.sh` as the login user) in `README.adoc`; verify `invoke lint` passes and the document renders without warnings
 
