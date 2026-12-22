@@ -509,10 +509,14 @@ when asked.
 . *MQTT.* Add the integration _MQTT_ with broker `127.0.0.1`, port `1883`,
 and no user name or password (<<mqtt-broker>>).
 
-Expected in the log: the Bluetooth integration, which Home Assistant loads
-by default, reports that it finds no Bluetooth adapter, because the
-container has no D-Bus access. That is intended; Home Assistant must not
-claim the adapter.
+. *Bluetooth.* Under _Settings → Devices & services_, open the
+_Bluetooth_ integration, which Home Assistant set up on its own for the
+adapter `hci0`, and choose _⋮ → Disable_. It finds the adapter because the
+container shares the host's network, and Linux offers Bluetooth sockets
+there; but without D-Bus, and without the `NET_ADMIN` capability, it
+cannot use or claim it. Left enabled, it logs `Failed to force stop
+scanner` every few seconds. A disabled entry is not discovered again. The
+adapter belongs to the audio player (<<bluetooth-sink>>).
 
 The Pi 4 has 2 GB of RAM. If memory gets tight, keep less history: lower
 `purge_keep_days` under `recorder:` in

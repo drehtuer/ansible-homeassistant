@@ -54,8 +54,13 @@ independently, matching the one-role-per-capability layout.
   are not published in host mode (port 8123 is HA's own listener).
 - Not `privileged`, no `devices`, no `/run/dbus` mount. Without D-Bus Home
   Assistant's Bluetooth integration (part of `default_config`) cannot reach
-  BlueZ, which is the intent: the adapter belongs to the audio player. The
-  resulting log message is accepted and noted in `README.adoc`.
+  BlueZ, which is the intent: the adapter belongs to the audio player.
+  Found on the Pi: it still detects `hci0` (Bluetooth sockets exist in the
+  host's network namespace, which the container shares), creates a config
+  entry for it and logs a failed scan every few seconds. The operator
+  disables that entry at first start (`README.adoc`); the role never
+  writes into `config/`. Rejected: dropping `NET_RAW` (breaks DHCP
+  discovery) and a custom seccomp profile (too much for a log message).
 - Volumes: `/srv/homeassistant/config:/config`, `/etc/localtime:/etc/localtime:ro`;
   environment `TZ` from the host's time zone.
 - `restart: unless-stopped`.

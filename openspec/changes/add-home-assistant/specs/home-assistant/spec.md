@@ -51,7 +51,7 @@ The container SHALL NOT run privileged and SHALL NOT be given access to host dev
 
 #### Scenario: Bluetooth integration
 - **WHEN** Home Assistant starts
-- **THEN** it does not see or claim the host's Bluetooth adapter
+- **THEN** it cannot use or claim the host's Bluetooth adapter, and the Bluetooth integration entry it creates for the adapter is disabled at first start
 
 ### Requirement: Host time zone
 The container SHALL use the host's time zone, so automations and history use local time.
