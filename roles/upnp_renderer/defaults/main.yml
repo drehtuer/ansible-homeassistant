@@ -1,0 +1,59 @@
+---
+# The renderer's name in UPnP/DLNA and OpenHome control apps (and its
+# OpenHome room).
+upnp_renderer_name: "{{ inventory_hostname }}"
+
+# The only interface upmpdcli announces the renderer on: Wi-Fi, never the
+# rescue port.
+upnp_renderer_interface: wlan0
+
+# mpd's control port, on 127.0.0.1 only: upmpdcli and Home Assistant (host
+# networking) reach it there, the LAN does not.
+upnp_renderer_mpd_port: 6600
+
+# The user audio_output created; mpd and upmpdcli run in its session.
+upnp_renderer_user: player
+
+# upmpdcli comes from its author's Launchpad PPA; the Ubuntu archive has no
+# upmpdcli for 26.04. Checked on 2026-12-22: the PPA publishes
+# upmpdcli 1.10.2-1~ppa1~resolute1 for arm64 (and amd64, armhf), and its
+# resolute InRelease verifies with the key below.
+upnp_renderer_ppa_uri: >-
+  https://ppa.launchpadcontent.net/jean-francois-dockes/upnpp1/ubuntu
+upnp_renderer_keyring: /etc/apt/keyrings/upnpp1-ppa.asc
+# The PPA's signing key ships with the role, in files/: public data, and
+# provisioning then needs no keyserver. The role checks the deployed key's
+# fingerprint against upnp_renderer_key_fingerprint. Refresh it with:
+#
+#   curl -sS "https://keyserver.ubuntu.com/pks/lookup?op=get\
+#   &search=0xBD1EC68CAB92BBD56698F1C507971A38C8A2CA38" \
+#     -o roles/upnp_renderer/files/upnpp1-ppa.asc
+#
+# and check the fingerprint (Launchpad shows it on the PPA's page) before
+# committing:
+#
+#   gpg --show-keys roles/upnp_renderer/files/upnpp1-ppa.asc
+#   # BD1E C68C AB92 BBD5 6698  F1C5 0797 1A38 C8A2 CA38
+upnp_renderer_key_file: upnpp1-ppa.asc
+upnp_renderer_key_fingerprint: BD1EC68CAB92BBD56698F1C507971A38C8A2CA38
+# The PPA's Release origin. An APT pin keeps the PPA from replacing any
+# package the Ubuntu archive also has.
+upnp_renderer_ppa_origin: LP-PPA-jean-francois-dockes-upnpp1
+
+# No plugin packages (upmpdcli-qobuz, -tidal, -radios, -uprcl, ...): the
+# Pi renders only and offers no media server.
+upnp_renderer_packages:
+  - mpd
+  - upmpdcli
+
+# The packages' system services. Masked before the packages are installed,
+# so they never start: both run in the player's session instead.
+upnp_renderer_system_units_masked:
+  - mpd.service
+  - mpd.socket
+  - upmpdcli.service
+
+# mpd's own user socket listens on port 6600 on every address; masked, so
+# nothing socket-activates mpd past its bind_to_address.
+upnp_renderer_user_units_masked:
+  - mpd.socket

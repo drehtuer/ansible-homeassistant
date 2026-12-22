@@ -1,0 +1,15 @@
+---
+# BlueZ as a hidden A2DP sink, played through the player's PipeWire. Runs
+# after audio_output.yml, which created the player user. Pairing is gated
+# by the host agent (host_agent.yml).
+- name: Configure the Bluetooth sink
+  hosts: all
+  # unattended-upgrades holds the dpkg lock for many minutes after the
+  # first boot and on its daily run; wait for it instead of failing after
+  # apt's default 60 seconds.
+  module_defaults:
+    ansible.builtin.apt:
+      lock_timeout: 1800
+  roles:
+    - provisioning
+    - bluetooth_sink

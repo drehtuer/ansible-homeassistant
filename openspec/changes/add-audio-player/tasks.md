@@ -2,7 +2,8 @@
 
 ## 1. Audio output
 
-- [ ] 1.1 Check on the Pi that `/boot/firmware/overlays/hifiberry-dacplus-std.dtbo` exists and whether `modinfo snd_soc_pcm512x_i2c` needs `linux-modules-extra-raspi`; record the result in the role defaults
+- [x] 1.1 Check on the Pi that `/boot/firmware/overlays/hifiberry-dacplus-std.dtbo` exists and whether `modinfo snd_soc_pcm512x_i2c` needs `linux-modules-extra-raspi`; record the result in the role defaults
+  - Result (kernel `7.0.0-1017-raspi`): the overlay is `/boot/firmware/current/overlays/hifiberry-dacplus-std.dtbo` (piboot-try, `os_prefix=current/`); the codec module is in `linux-modules-7.0.0-1017-raspi`, and `linux-modules-extra-raspi` does not exist on 26.04. The board's ID EEPROM is already mapped by the firmware to `hifiberry-dacplus-std` (`vclog --msg`), so `config.txt` gets `force_eeprom_read=0` next to the explicit overlay. Recorded in `roles/audio_output/defaults/main.yml` and `design.md`.
 - [ ] 1.2 Implement the `audio_output` role's `config.txt` block (`dtparam=audio=off`, `vc4-kms-v3d,noaudio`, `dtoverlay={{ hifiberry_overlay }}` defaulting to `hifiberry-dacplus-std`) with a reboot handler; verify after the reboot that `aplay -l` lists only the HiFiBerry card (fall back to `hifiberry-dacplus` and re-verify if it does not appear)
 - [ ] 1.3 Create user `player` (groups `audio`, `bluetooth`, `systemd-journal`) with linger enabled; verify `loginctl show-user player -p Linger` is `yes` and `systemctl --user -M player@ status` works after a reboot without login
 - [ ] 1.4 Install `pipewire`, `wireplumber`, `libspa-0.2-bluetooth` and enable them in `player`'s session; verify `wpctl status` (as `player`) shows the HiFiBerry sink as default
@@ -11,14 +12,15 @@
 
 ## 2. Bluetooth sink
 
-- [ ] 2.1 Write `/etc/bluetooth/main.conf` settings (name, class, discoverable/pairable timeouts, `AlwaysPairable = false`, `AutoEnable`) and ensure `bluez` and `pi-bluetooth` are installed and `bluetooth` is enabled; verify `bluetoothctl list` shows the adapter and `bluetoothctl show` reports the name, `Discoverable: no` after a restart of `bluetooth`
+- [ ] 2.1 Write `/etc/bluetooth/main.conf` settings (name, class, discoverable/pairable timeouts, `AlwaysPairable = false`, `AutoEnable`) and ensure `bluez` is installed and `bluetooth` is enabled (`pi-bluetooth` is an empty transitional package on 26.04 and is not installed; the kernel attaches the chip, `hci0` exists); verify `bluetoothctl list` shows the adapter and `bluetoothctl show` reports the name, `Discoverable: no` after a restart of `bluetooth`
 - [ ] 2.2 Add the WirePlumber drop-ins (`monitor.bluez.seat-monitoring = disabled`, `bluez5.roles = [ a2dp_sink ]`); verify after a reboot without login that `wpctl status` lists the Bluetooth monitor
 - [ ] 2.3 Pair a phone manually once (`bluetoothctl` agent on, discoverable on, trust) and verify music plays on the stereo, a call stays on the phone, and the phone reconnects after a Pi reboot; remove the pairing afterwards
 - [ ] 2.4 Add `playbooks/bluetooth_sink.yml` and a `README.adoc` section (pairing via Home Assistant, removing a device with `bluetoothctl remove`); verify `invoke lint` passes and the document renders without warnings
 
 ## 3. UPnP renderer
 
-- [ ] 3.1 Check the PPA `jean-francois-dockes/upnpp1` for an arm64 build for 26.04; store its signing key in the role and record the fingerprint (if none exists, check `apt-cache policy upmpdcli` in the Ubuntu archive and stop for a decision)
+- [x] 3.1 Check the PPA `jean-francois-dockes/upnpp1` for an arm64 build for 26.04; store its signing key in the role and record the fingerprint (if none exists, check `apt-cache policy upmpdcli` in the Ubuntu archive and stop for a decision)
+  - Result (2026-12-22): the PPA publishes `upmpdcli 1.10.2-1~ppa1~resolute1` for arm64 (Launchpad API, `Packages` of `dists/resolute/main/binary-arm64`); the archive has no `upmpdcli` for resolute. Key `roles/upnp_renderer/files/upnpp1-ppa.asc`, fingerprint `BD1EC68CAB92BBD56698F1C507971A38C8A2CA38` (matches Launchpad's `signing_key_fingerprint`; verifies the resolute `InRelease`), recorded in the role defaults.
 - [ ] 3.2 Configure mpd as a `player` user unit (system units disabled and masked; loopback, port 6600, pipewire output, no music directory, state file); verify `echo status | nc 127.0.0.1 6600` answers and port 6600 is refused from another LAN device
 - [ ] 3.3 Add the PPA as a deb822 source with the pinned key, install it without plugin packages, run it as a `player` user unit with the templated `upmpdcli.conf` (`upnpiface = wlan0`, OpenHome on); verify a UPnP control app on the phone lists the renderer and plays a track on the stereo
 - [ ] 3.4 Verify an OpenHome-capable app's queue keeps playing after the phone's screen turns off, and the Pi is not listed as a media server

@@ -1,0 +1,210 @@
+---
+# mpd and upmpdcli as user units of the player: the same PipeWire as
+# Bluetooth, and one mpd that both UPnP control points (through upmpdcli)
+# and Home Assistant's MPD integration drive.
+
+# --- The player user ----------------------------------------------------
+- name: Look up the player user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ upnp_renderer_user }}"
+    fail_key: false
+
+- name: Assert that the player user exists
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd[upnp_renderer_user] is not none
+    fail_msg: >-
+      User {{ upnp_renderer_user }} does not exist; run
+      playbooks/audio_output.yml first.
+    quiet: true
+
+- name: Remember the player's user id and home
+  ansible.builtin.set_fact:
+    upnp_renderer_uid: >-
+      {{ ansible_facts.getent_passwd[upnp_renderer_user][1] }}
+    upnp_renderer_home: >-
+      {{ ansible_facts.getent_passwd[upnp_renderer_user][4] }}
+
+# --- System services off ------------------------------------------------
+# Before the packages: upmpdcli's postinst starts its system service right
+# away, which would announce a second renderer as the upmpdcli user.
+# A mask made by the administrator is one the packages' maintainer scripts
+# leave alone.
+- name: Mask the packages' system services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    masked: true
+  loop: "{{ upnp_renderer_system_units_masked }}"
+
+# --- upmpdcli's PPA -----------------------------------------------------
+# deb822_repository needs python3-debian.
+- name: Install the deb822 apt source support
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+
+- name: Create the apt keyring directory
+  ansible.builtin.file:
+    path: "{{ upnp_renderer_keyring | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Install the PPA's signing key
+  ansible.builtin.copy:
+    src: "{{ upnp_renderer_key_file }}"
+    dest: "{{ upnp_renderer_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: upnp_renderer_key_copy
+
+# Catches a key file replaced without updating the recorded fingerprint.
+# gpg gets a throwaway home, so it leaves no ~/.gnupg behind for root.
+- name: Read the fingerprint of the PPA's signing key
+  ansible.builtin.shell: |
+    home=$(mktemp -d)
+    gpg --homedir "$home" --show-keys --with-colons \
+      {{ upnp_renderer_keyring | quote }}
+    rc=$?
+    rm -rf "$home"
+    exit $rc
+  args:
+    executable: /bin/sh
+  register: upnp_renderer_key
+  changed_when: false
+  check_mode: false
+  # In check mode a key not deployed yet cannot be read.
+  when: not (ansible_check_mode and upnp_renderer_key_copy is changed)
+
+- name: Assert that the key is the PPA's
+  vars:
+    upnp_renderer_key_fingerprints: >-
+      {{ upnp_renderer_key.stdout
+         | regex_findall('^fpr:(?::[^:]*){7}:([0-9A-F]+):', multiline=True) }}
+  ansible.builtin.assert:
+    that:
+      - >-
+        (upnp_renderer_key_fingerprints | first | default(''))
+        == upnp_renderer_key_fingerprint
+    fail_msg: >-
+      {{ upnp_renderer_keyring }} has fingerprint
+      {{ upnp_renderer_key_fingerprints | first | default('none') }}, not
+      {{ upnp_renderer_key_fingerprint }}; see defaults/main.yml.
+    quiet: true
+  when: upnp_renderer_key is not skipped
+
+- name: Pin the PPA below the Ubuntu archive
+  ansible.builtin.template:
+    src: upnpp1-ppa.pref.j2
+    dest: /etc/apt/preferences.d/upnpp1-ppa.pref
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add the PPA
+  ansible.builtin.deb822_repository:
+    name: upnpp1-ppa
+    types: [deb]
+    uris: "{{ upnp_renderer_ppa_uri }}"
+    suites: "{{ ansible_facts.distribution_release }}"
+    components: [main]
+    signed_by: "{{ upnp_renderer_keyring }}"
+    state: present
+
+# update_cache without cache_valid_time: the source may just have been
+# added. The apt module reports a cache refresh apart from `changed`.
+# Recommends are not installed, plugin packages are not named.
+- name: Install mpd and upmpdcli
+  ansible.builtin.apt:
+    name: "{{ upnp_renderer_packages }}"
+    state: present
+    update_cache: true
+    install_recommends: false
+
+# --- Configuration ------------------------------------------------------
+- name: Create the player's configuration and state directories
+  ansible.builtin.file:
+    path: "{{ upnp_renderer_home }}/{{ item }}"
+    state: directory
+    owner: "{{ upnp_renderer_user }}"
+    group: "{{ upnp_renderer_user }}"
+    mode: "0755"
+  loop:
+    - .cache
+    - .cache/upmpdcli
+    - .config
+    - .config/mpd
+    - .config/systemd
+    - .config/systemd/user
+    - .config/upmpdcli
+    - .local
+    - .local/state
+    - .local/state/mpd
+
+# The package's user unit reads ~/.config/mpd/mpd.conf.
+- name: Configure mpd
+  ansible.builtin.template:
+    src: mpd.conf.j2
+    dest: "{{ upnp_renderer_home }}/.config/mpd/mpd.conf"
+    owner: "{{ upnp_renderer_user }}"
+    group: "{{ upnp_renderer_user }}"
+    mode: "0644"
+  notify: Restart mpd
+
+- name: Configure upmpdcli
+  ansible.builtin.template:
+    src: upmpdcli.conf.j2
+    dest: "{{ upnp_renderer_home }}/.config/upmpdcli/upmpdcli.conf"
+    owner: "{{ upnp_renderer_user }}"
+    group: "{{ upnp_renderer_user }}"
+    mode: "0644"
+  notify: Restart upmpdcli
+
+# The package has a system unit only.
+- name: Install upmpdcli's user unit
+  ansible.builtin.template:
+    src: upmpdcli.service.j2
+    dest: "{{ upnp_renderer_home }}/.config/systemd/user/upmpdcli.service"
+    owner: "{{ upnp_renderer_user }}"
+    group: "{{ upnp_renderer_user }}"
+    mode: "0644"
+  notify: Restart upmpdcli
+
+# --- User units ---------------------------------------------------------
+- name: Run mpd and upmpdcli in the player's session
+  # As the player, against its running user manager; see the audio_output
+  # role ("Manage the player's session") for why this works.
+  become: true
+  become_user: "{{ upnp_renderer_user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ upnp_renderer_uid }}
+  block:
+    - name: Mask mpd's user socket
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        scope: user
+        masked: true
+      loop: "{{ upnp_renderer_user_units_masked }}"
+
+    - name: Start mpd and upmpdcli
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        scope: user
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop:
+        - mpd.service
+        - upmpdcli.service
+
+- name: Apply the configuration now
+  ansible.builtin.meta: flush_handlers
+
+# mpd answers on loopback only; that it refuses the LAN is checked by
+# hand (README.adoc, "UPnP renderer").
+- name: Wait for mpd's control port
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ upnp_renderer_mpd_port }}"
+    timeout: 30

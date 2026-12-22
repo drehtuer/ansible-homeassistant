@@ -1,0 +1,73 @@
+---
+# Device-tree overlay of the sound card, without ".dtbo". The DAC+ Standard
+# (no oscillator on the board; the Pi provides the clock) has used
+# hifiberry-dacplus-std since Linux 6.1.77; hifiberry-dacplus is for boards
+# with oscillators (Pro). Checked on the first Pi (Ubuntu 26.04, kernel
+# 7.0.0-1017-raspi): current/overlays/hifiberry-dacplus-std.dtbo exists,
+# and the firmware's HAT table maps the board's ID EEPROM to this overlay
+# too ("Mapped HAT to overlay 'hifiberry-dacplus-std'" in `sudo vclog
+# --msg`). Set it, and config.txt turns the EEPROM lookup off, so this
+# variable alone decides; set "" to leave the choice to the EEPROM.
+audio_output_hifiberry_overlay: hifiberry-dacplus-std
+
+# The ALSA card id the overlay creates (/proc/asound/cards). After the
+# reboot it must be the only card.
+audio_output_alsa_card: sndrpihifiberry
+
+# The card's hardware volume (its "Digital" control) in dB: 0dB down to
+# -103.5dB in 0.5 dB steps. 0dB is the DAC's full line level (2.1 V RMS);
+# the stereo's volume knob sets the loudness. PipeWire's sink stays at
+# 100 %, so each source's own volume changes only its stream.
+audio_output_alsa_digital_volume: 0dB
+
+# The unprivileged user whose lingering systemd --user runs the whole audio
+# stack (PipeWire, WirePlumber, mpd, upmpdcli, the host agent). The other
+# audio roles look it up by the same name. The groups: audio for the sound
+# card, bluetooth for BlueZ, systemd-journal for the host agent's error
+# count, pipewire for the real-time limits PipeWire ships
+# (/etc/security/limits.d/25-pw-rlimits.conf).
+audio_output_user: player
+audio_output_home: /var/lib/player
+audio_output_groups:
+  - audio
+  - bluetooth
+  - pipewire
+  - systemd-journal
+
+# Ubuntu's Pi image boots through piboot-try: config.txt stays at the top
+# of the boot partition, but its os_prefix=current/ makes the firmware read
+# overlays from current/overlays/.
+audio_output_config_txt: /boot/firmware/config.txt
+audio_output_overlay_dir: /boot/firmware/current/overlays
+
+# The kernel module of the DAC's PCM5122 codec. On 26.04 it ships in the
+# kernel's base linux-modules package (linux-modules-extra-raspi no longer
+# exists), so the role only checks that it is there.
+audio_output_codec_module: snd_soc_pcm512x_i2c
+
+# PipeWire with its ALSA and Bluetooth plugins. pipewire-alsa routes plain
+# ALSA programs (aplay, speaker-test) through PipeWire instead of the busy
+# card; alsa-utils brings amixer, alsactl and the restore of the mixer at
+# boot. Recommends are not installed: pipewire-pulse and rtkit are not
+# needed (the pipewire group gives the real-time limits instead).
+audio_output_packages:
+  - alsa-utils
+  - dbus-user-session
+  - libspa-0.2-bluetooth
+  - pipewire
+  - pipewire-alsa
+  - wireplumber
+
+# PipeWire's user units. The packages enable them for every user; the role
+# disables that and enables them for audio_output_user only, so an SSH
+# login does not start a second sound server that competes for the card.
+# filter-chain is disabled for everyone and enabled for no one.
+audio_output_user_units:
+  - pipewire.socket
+  - pipewire.service
+  - wireplumber.service
+audio_output_global_units_off:
+  - filter-chain.service
+  - pipewire.socket
+  - pipewire.service
+  - wireplumber.service
