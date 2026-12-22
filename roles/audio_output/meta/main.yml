@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    The HiFiBerry DAC+ as the only sound card, and a lingering user
+    "player" whose systemd --user session runs PipeWire and WirePlumber,
+    at a fixed output level.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []

@@ -1,0 +1,20 @@
+# Managed by Ansible (role upnp_renderer).
+#
+# upmpdcli in the player's session, next to its mpd. The package's system
+# unit is masked.
+[Unit]
+Description=UPnP/OpenHome renderer front-end to mpd
+Wants=mpd.service
+After=mpd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/upmpdcli -c %h/.config/upmpdcli/upmpdcli.conf
+# Started at boot before Wi-Fi has an address, the UPnP library fails;
+# a user unit cannot wait for the system's network-online.target, so it
+# simply tries again.
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

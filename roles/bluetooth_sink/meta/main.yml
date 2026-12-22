@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    BlueZ as a hidden Bluetooth A2DP sink (no headset profiles), played
+    through the player's PipeWire; pairing is gated by the host agent.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []

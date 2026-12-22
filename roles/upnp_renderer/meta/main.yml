@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    mpd (loopback only, PipeWire output) and upmpdcli from its author's PPA
+    as user units of the player: a UPnP/DLNA and OpenHome renderer, and
+    the player Home Assistant uses.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []

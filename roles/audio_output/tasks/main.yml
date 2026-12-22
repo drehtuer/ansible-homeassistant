@@ -1,0 +1,304 @@
+---
+# The HiFiBerry DAC+ as the only sound card, and a lingering user session
+# that runs PipeWire and WirePlumber on it. The other audio roles build on
+# this user and this PipeWire instance.
+
+# --- Guards -------------------------------------------------------------
+# Checked before config.txt names the overlay: a missing file would boot
+# without a sound card, and only the firmware would notice.
+- name: Check that the overlay exists on the boot partition
+  ansible.builtin.stat:
+    path: >-
+      {{ audio_output_overlay_dir }}/{{ audio_output_hifiberry_overlay }}.dtbo
+  register: audio_output_overlay_file
+  when: audio_output_hifiberry_overlay | length > 0
+
+- name: Assert that the overlay exists
+  ansible.builtin.assert:
+    that:
+      - audio_output_overlay_file.stat.exists
+    fail_msg: >-
+      {{ audio_output_overlay_dir }}/{{ audio_output_hifiberry_overlay }}.dtbo
+      is missing; check audio_output_hifiberry_overlay against `ls
+      {{ audio_output_overlay_dir }}/hifiberry-*`.
+    quiet: true
+  when: audio_output_hifiberry_overlay | length > 0
+
+- name: Assert that the hardware volume is given in 0.5 dB steps
+  ansible.builtin.assert:
+    that:
+      - audio_output_alsa_digital_volume is match('^-?[0-9]+(\\.[05])?dB$')
+    fail_msg: >-
+      audio_output_alsa_digital_volume must look like "0dB" or "-6.5dB",
+      not "{{ audio_output_alsa_digital_volume }}".
+    quiet: true
+
+- name: Check that the kernel has the DAC's codec driver
+  ansible.builtin.command:
+    argv: [modinfo, --field=filename, "{{ audio_output_codec_module }}"]
+  changed_when: false
+  check_mode: false
+
+# --- Packages -----------------------------------------------------------
+- name: Install PipeWire, WirePlumber and the ALSA tools
+  ansible.builtin.apt:
+    name: "{{ audio_output_packages }}"
+    state: present
+    install_recommends: false
+
+# Only audio_output_user runs a sound server (defaults/main.yml).
+- name: Keep PipeWire from starting in every user's session
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: global
+    enabled: false
+  loop: "{{ audio_output_global_units_off }}"
+
+# --- config.txt ---------------------------------------------------------
+# Three changes in section [all]: on-board audio off, HDMI audio off, the
+# DAC's overlay on. The first two edit the image's own lines in place:
+# a base dtparam= must come before the first dtoverlay= (after one, the
+# firmware applies it to that overlay), and vc4-kms-v3d must not be loaded
+# twice. The overlay goes into a marked block at the end. Every run checks
+# all three, so a package that rewrites config.txt is repaired by the next
+# run. README.adoc, "Audio output", lists the lines for a manual rollback.
+- name: Read config.txt
+  ansible.builtin.slurp:
+    src: "{{ audio_output_config_txt }}"
+  register: audio_output_config_raw
+
+- name: Assert that config.txt has the lines the role edits
+  vars:
+    audio_output_config_lines: >-
+      {{ (audio_output_config_raw.content | b64decode).splitlines() }}
+  ansible.builtin.assert:
+    that:
+      - >-
+        audio_output_config_lines | select('match', '^dtparam=audio=')
+        | list | length == 1
+      - >-
+        audio_output_config_lines
+        | select('match', '^dtoverlay=vc4-kms-v3d(,noaudio)?$')
+        | list | length == 1
+    fail_msg: >-
+      {{ audio_output_config_txt }} does not have exactly one
+      "dtparam=audio=" line and one "dtoverlay=vc4-kms-v3d" line, as
+      Ubuntu's Pi image writes it; edit it by hand (README.adoc, "Audio
+      output").
+    quiet: true
+
+- name: Turn the on-board audio off
+  ansible.builtin.lineinfile:
+    path: "{{ audio_output_config_txt }}"
+    regexp: '^dtparam=audio='
+    line: dtparam=audio=off
+  register: audio_output_config_audio
+  notify: Reboot for the sound card
+
+- name: Turn HDMI audio off
+  ansible.builtin.lineinfile:
+    path: "{{ audio_output_config_txt }}"
+    regexp: '^dtoverlay=vc4-kms-v3d(,noaudio)?$'
+    line: dtoverlay=vc4-kms-v3d,noaudio
+  register: audio_output_config_hdmi
+  notify: Reboot for the sound card
+
+# force_eeprom_read=0: without it, the firmware also loads the overlay the
+# board's ID EEPROM names, and the card would get two overlays.
+- name: Load the sound card's overlay
+  ansible.builtin.blockinfile:
+    path: "{{ audio_output_config_txt }}"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK audio_output"
+    block: |
+      [all]
+      force_eeprom_read=0
+      dtoverlay={{ audio_output_hifiberry_overlay }}
+    insertafter: EOF
+    state: >-
+      {{ 'present' if audio_output_hifiberry_overlay | length > 0
+         else 'absent' }}
+  register: audio_output_config_overlay
+  notify: Reboot for the sound card
+
+- name: Reboot now, so the card exists for the rest of the role
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the sound cards
+  ansible.builtin.slurp:
+    src: /proc/asound/cards
+  register: audio_output_cards
+
+# Skipped in check mode when config.txt would change: there was no reboot.
+- name: Assert that the HiFiBerry is the only sound card
+  vars:
+    audio_output_card_ids: >-
+      {{ audio_output_cards.content | b64decode
+         | regex_findall('^\s*[0-9]+ \[(\S+)\s*\]', multiline=True) }}
+  ansible.builtin.assert:
+    that:
+      - audio_output_card_ids == [audio_output_alsa_card]
+    fail_msg: >-
+      The sound cards are {{ audio_output_card_ids }}, expected only
+      {{ audio_output_alsa_card }}. If the HiFiBerry is missing, try
+      audio_output_hifiberry_overlay: hifiberry-dacplus (README.adoc, "Audio
+      output").
+    quiet: true
+  when: >-
+    not (ansible_check_mode
+         and (audio_output_config_audio is changed
+              or audio_output_config_hdmi is changed
+              or audio_output_config_overlay is changed))
+
+# --- The player user ----------------------------------------------------
+# BlueZ creates the bluetooth group when the bluetooth_sink role installs
+# it; created here already, so the user gets all its groups at once.
+- name: Create the bluetooth group
+  ansible.builtin.group:
+    name: bluetooth
+    system: true
+
+- name: Create the player group
+  ansible.builtin.group:
+    name: "{{ audio_output_user }}"
+    system: true
+
+# A system user without a password or login shell; nobody logs in as it.
+# Its home holds the session's configuration and state (WirePlumber's
+# volumes, mpd's state file, upmpdcli's renderer UUID).
+- name: Create the player user
+  ansible.builtin.user:
+    name: "{{ audio_output_user }}"
+    system: true
+    home: "{{ audio_output_home }}"
+    create_home: true
+    shell: /usr/sbin/nologin
+    group: "{{ audio_output_user }}"
+    groups: "{{ audio_output_groups }}"
+    append: false
+  notify: Restart the player's user manager
+
+- name: Look up the player user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ audio_output_user }}"
+    fail_key: false
+
+# In check mode the user may not exist yet; the session tasks below then
+# have nothing to check.
+- name: Remember the player's user id
+  ansible.builtin.set_fact:
+    audio_output_uid: "{{ ansible_facts.getent_passwd[audio_output_user][1] }}"
+  when: ansible_facts.getent_passwd[audio_output_user] is not none
+
+# Linger starts the user's systemd --user at boot, without a login, and
+# keeps it running.
+- name: Let the player's session start at boot
+  ansible.builtin.command:
+    argv: [loginctl, enable-linger, "{{ audio_output_user }}"]
+    creates: /var/lib/systemd/linger/{{ audio_output_user }}
+
+# The new groups count only for a user manager started after the change.
+- name: Restart the player's session if its groups changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Manage the player's session
+  when: audio_output_uid is defined
+  # User units: systemctl --user and wpctl as the player, against the bus
+  # of its running user manager. sudo resets the environment, so
+  # XDG_RUNTIME_DIR is set here; it is all both need to find the session
+  # (systemctl --user uses $XDG_RUNTIME_DIR/systemd/private, wpctl the
+  # PipeWire socket next to it). The systemd_service module supports
+  # scope: user this way; `systemctl --user -M player@` would work from
+  # root too, but the module has no option for it. No file is copied as
+  # the player (pipelining is on), so no temporary files need to be
+  # readable by it.
+  become: true
+  become_user: "{{ audio_output_user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ audio_output_uid }}
+  block:
+    - name: Wait for the player's user manager
+      ansible.builtin.wait_for:
+        path: /run/user/{{ audio_output_uid }}/bus
+        timeout: 60
+
+    - name: Run PipeWire and WirePlumber in the player's session
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        scope: user
+        enabled: true
+        state: started
+      loop: "{{ audio_output_user_units }}"
+
+    # WirePlumber remembers the volume; set once, a re-run reads 1.00 and
+    # changes nothing. Retried: WirePlumber needs a moment after its start
+    # to find the card and pick it as the default sink.
+    - name: Read the volume of the default sink
+      ansible.builtin.command: wpctl get-volume @DEFAULT_AUDIO_SINK@
+      register: audio_output_sink_volume
+      changed_when: false
+      check_mode: false
+      retries: 10
+      delay: 3
+      until: audio_output_sink_volume.rc == 0
+
+    - name: Read the default sink
+      ansible.builtin.command: wpctl inspect @DEFAULT_AUDIO_SINK@
+      register: audio_output_sink
+      changed_when: false
+      check_mode: false
+
+    - name: Assert that the default sink is the HiFiBerry
+      ansible.builtin.assert:
+        that:
+          - "'hifiberry' in audio_output_sink.stdout | lower"
+        fail_msg: >-
+          WirePlumber's default sink is not the HiFiBerry; see `wpctl
+          status` as {{ audio_output_user }}.
+        quiet: true
+
+    - name: Set the sink to 100 % and unmuted
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - wpctl set-volume @DEFAULT_AUDIO_SINK@ 1.0
+        - wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
+      changed_when: true
+      when: "audio_output_sink_volume.stdout | trim != 'Volume: 1.00'"
+
+# --- Hardware volume ----------------------------------------------------
+# PipeWire leaves the PCM5122's "Digital" control alone (it is not one of
+# the mixer elements its ALSA profiles drive), so it is set here, after
+# reading it, and stored for alsa-restore at boot.
+- name: Read the card's hardware volume
+  ansible.builtin.command:
+    argv: [amixer, -c, "{{ audio_output_alsa_card }}", sget, Digital]
+  register: audio_output_digital
+  changed_when: false
+  check_mode: false
+
+- name: Set the card's hardware volume
+  vars:
+    audio_output_digital_wanted: >-
+      {{ audio_output_alsa_digital_volume | regex_replace('dB$', '')
+         | float }}
+    # One value per channel, e.g. "[0.00dB]" for left and right.
+    audio_output_digital_current: >-
+      {{ audio_output_digital.stdout
+         | regex_findall('\[(-?[0-9.]+)dB\]') | map('float') | list }}
+  ansible.builtin.command:
+    # "--": a negative value would otherwise read as an option.
+    argv:
+      - amixer
+      - -q
+      - -c
+      - "{{ audio_output_alsa_card }}"
+      - --
+      - sset
+      - Digital
+      - "{{ audio_output_alsa_digital_volume }}"
+  changed_when: true
+  when: >-
+    audio_output_digital_current | length == 0
+    or audio_output_digital_current
+       | reject('equalto', audio_output_digital_wanted) | list | length > 0
+  notify: Store the mixer settings

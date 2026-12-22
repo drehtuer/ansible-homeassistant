@@ -1,0 +1,25 @@
+# Managed by Ansible (role upnp_renderer).
+#
+# mpd as a player for streams only: upmpdcli hands it what UPnP control
+# points send, Home Assistant's MPD integration the URLs it plays (radio,
+# text-to-speech). No music directory and no database.
+
+# Loopback only: upmpdcli and Home Assistant (host networking) are on this
+# host; the LAN must not reach the control port.
+bind_to_address "127.0.0.1"
+port "{{ upnp_renderer_mpd_port }}"
+
+# The queue and the playback position survive a restart, but playback
+# starts paused: a reboot does not start music on its own.
+state_file "{{ upnp_renderer_home }}/.local/state/mpd/state"
+restore_paused "yes"
+
+# Bound to loopback, so nothing to announce on the network.
+zeroconf_enabled "no"
+
+# Into the player's PipeWire, which mixes it with Bluetooth. mpd's volume
+# changes only its own stream.
+audio_output {
+    type "pipewire"
+    name "PipeWire"
+}

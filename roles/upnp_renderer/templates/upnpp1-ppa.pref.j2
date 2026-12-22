@@ -1,0 +1,8 @@
+# Managed by Ansible (role upnp_renderer).
+#
+# The upmpdcli PPA supplies only what the Ubuntu archive lacks (upmpdcli
+# and its libupnpp/libnpupnp). At priority 100 its packages are installed
+# and upgraded, but a version from the archive always wins.
+Package: *
+Pin: release o={{ upnp_renderer_ppa_origin }}
+Pin-Priority: 100
