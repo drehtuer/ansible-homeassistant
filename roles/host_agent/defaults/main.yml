@@ -1,0 +1,36 @@
+---
+# The audio user the agent runs as. It is created, with linger, by the
+# audio_output role; this role only checks that it is there.
+host_agent_user: player
+
+# The device name in Home Assistant, and part of every topic.
+host_agent_device_name: "{{ ansible_facts.hostname }}"
+
+# The broker of the mqtt_broker role, on loopback without credentials.
+host_agent_mqtt_host: 127.0.0.1
+host_agent_mqtt_port: 1883
+
+# Home Assistant's discovery prefix (its MQTT integration's default) and
+# the prefix of the agent's own topics.
+host_agent_discovery_prefix: homeassistant
+host_agent_topic_prefix: "pi-agent/{{ host_agent_device_name }}"
+
+# Seconds the pairing window stays open. The agent also sets BlueZ's
+# Discoverable/PairableTimeout to this value whenever it opens the
+# window, so BlueZ closes it on its own if the agent dies.
+host_agent_pairing_window: 120
+
+# Seconds between polls of PipeWire, mpd and BlueZ (BlueZ's signals and
+# a fresh poll make changes show up sooner), and between health readings.
+host_agent_status_interval: 5
+host_agent_health_interval: 60
+
+# Number of recent journal errors kept as the error sensor's attributes.
+host_agent_recent_errors: 10
+
+host_agent_bluetooth_adapter: hci0
+host_agent_wifi_interface: wlan0
+
+# The mpd of the upnp_renderer role.
+host_agent_mpd_host: 127.0.0.1
+host_agent_mpd_port: 6600

@@ -1,0 +1,16 @@
+---
+# pi-agent, the bridge to Home Assistant (README.adoc, "Host agent"). Runs
+# as the audio user, so audio_output.yml must have run first; the broker
+# (mqtt_broker.yml) and mpd (upnp_renderer.yml) may come later, the agent
+# picks them up when they appear.
+- name: Configure the host agent
+  hosts: all
+  # unattended-upgrades holds the dpkg lock for many minutes after the
+  # first boot and on its daily run; wait for it instead of failing after
+  # apt's default 60 seconds.
+  module_defaults:
+    ansible.builtin.apt:
+      lock_timeout: 1800
+  roles:
+    - provisioning
+    - host_agent

@@ -26,9 +26,9 @@
 
 ## 4. Host agent
 
-- [ ] 4.1 Check `apt-cache policy` on the Pi for `python3-paho-mqtt`, `python3-dbus-next`, `python3-mpd`, `python3-systemd` and the package providing `vcgencmd`; record the result and settle any missing package before writing code
+- [x] 4.1 Check `apt-cache policy` on the Pi for `python3-paho-mqtt`, `python3-dbus-next`, `python3-mpd`, `python3-systemd` and the package providing `vcgencmd`; record the result and settle any missing package before writing code
 - [ ] 4.2 Add `pytest` to the dev dependencies and an `invoke test` task, and run it in the lint workflow; verify `invoke test` runs (no tests yet) locally and in CI
-- [ ] 4.3 Implement the agent skeleton: config loading, MQTT connection with LWT availability, reconnect, discovery publishing and republish on `homeassistant/status` = `online`; verify with unit tests for the discovery payloads
+- [x] 4.3 Implement the agent skeleton: config loading, MQTT connection with LWT availability, reconnect, discovery publishing and republish on `homeassistant/status` = `online`; verify with unit tests for the discovery payloads
 - [ ] 4.4 Implement the pairing window: BlueZ default agent (`NoInputNoOutput`), adapter kept non-pairable and hidden outside the window, window open/extend/close timer, new devices trusted, button and binary sensor; verify with unit tests for the gate and timer, then on the Pi: an unpaired phone cannot see or pair outside the window and pairs within it
 - [ ] 4.5 Implement Bluetooth device and active-stream status (BlueZ, `pw-dump`, mpd); verify with unit tests on recorded `pw-dump` output and on the Pi by connecting a phone and starting UPnP playback
 - [ ] 4.6 Implement health (temperature, `vcgencmd get_throttled` decoded, memory, disk, Wi-Fi signal, uptime) and journal errors; verify with unit tests for the throttling bit decoding and on the Pi that `logger -p err test` raises the error count

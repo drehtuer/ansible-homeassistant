@@ -37,7 +37,14 @@ Plans and requirements live in `openspec/`.
 
 | `roles/`
 | This repository's roles: `provisioning` (guards), `system`, `network`,
-`docker`.
+`docker`, `host_agent`.
+
+| `host_agent/pi_agent/`
+| The host agent, a Python program deployed by the `host_agent` role; see
+<<host-agent>>.
+
+| `tests/`
+| The host agent's unit tests.
 
 | `vendor/ansible-workstation/`
 | Git submodule. Its `base`, `shell`, `chezmoi` and `docker` roles are used
@@ -79,6 +86,10 @@ In a clone made without `--recurse-submodules`, fetch the submodule with
 | `uv run invoke lint`
 | yamllint, ansible-lint and a syntax check of every playbook. CI runs the
 same in `.github/workflows/lint.yml`.
+
+| `uv run invoke test`
+| The host agent's unit tests (pytest). They need no Pi, broker or D-Bus.
+CI runs them after the linters.
 |===
 
 Playbooks connect over SSH as your local user name, or as the user that
@@ -181,6 +192,10 @@ and mDNS (`avahi-daemon`) on every interface; see <<rescue-port>>.
 rotated. Docker gets no bridge network and leaves IP forwarding off: every
 container on this host uses host networking.
 
+| `host_agent.yml`
+| The host agent (<<host-agent>>). Needs the audio user from
+`audio_output.yml`.
+
 | `site.yml`
 | All of the above, in that order.
 |===
@@ -220,6 +235,54 @@ the noise of USB3.
 | `docker_log_max_file`
 | `3`
 | Number of log files kept per container.
+
+| `host_agent_user`
+| `player`
+| The audio user the agent runs as; created by the `audio_output` role.
+
+| `host_agent_device_name`
+| the host name
+| The device's name in Home Assistant, and part of the topics.
+
+| `host_agent_mqtt_host`, `host_agent_mqtt_port`
+| `127.0.0.1`, `1883`
+| The broker.
+
+| `host_agent_discovery_prefix`
+| `homeassistant`
+| Home Assistant's MQTT discovery prefix.
+
+| `host_agent_topic_prefix`
+| `pi-agent/<device name>`
+| Prefix of the agent's own topics.
+
+| `host_agent_pairing_window`
+| `120`
+| Seconds the Bluetooth pairing window stays open.
+
+| `host_agent_status_interval`
+| `5`
+| Seconds between polls of PipeWire, mpd and BlueZ.
+
+| `host_agent_health_interval`
+| `60`
+| Seconds between health readings.
+
+| `host_agent_recent_errors`
+| `10`
+| Journal errors kept as the error sensor's attributes.
+
+| `host_agent_bluetooth_adapter`
+| `hci0`
+| The Bluetooth adapter.
+
+| `host_agent_wifi_interface`
+| `wlan0`
+| The interface whose signal is reported.
+
+| `host_agent_mpd_host`, `host_agent_mpd_port`
+| `127.0.0.1`, `6600`
+| The mpd the active-stream sensor reads.
 |===
 
 [#rescue-port]
@@ -255,3 +318,148 @@ never edits.
 * `wifi-powersave-off.service`: turns Wi-Fi power saving off at boot and
 after every network change; the Pi's Wi-Fi chip drops connections with it
 on.
+
+[#host-agent]
+== Host agent
+
+`pi-agent` connects the Pi to Home Assistant through the local MQTT
+broker. It announces one device, named after the host, through Home
+Assistant's MQTT discovery, so its entities appear as soon as Home
+Assistant's MQTT integration is set up (broker `127.0.0.1`, port 1883, no
+credentials). Nothing has to be configured in Home Assistant for it.
+
+It runs as a systemd user service of the audio user `player`, in the same
+session as PipeWire and mpd, and starts at boot because that user lingers.
+It opens no network port; it talks only to the broker on loopback, BlueZ
+over D-Bus, mpd on `127.0.0.1:6600`, and reads `pw-dump`, `/proc`,
+`/sys`, `vcgencmd` and the journal. Its libraries are Ubuntu packages
+(`python3-paho-mqtt`, `python3-dbus-next`, `python3-mpd`,
+`python3-systemd`; `vcgencmd` from `raspi-utils-core`).
+
+=== Entities
+
+[cols="2,1,3",options="header"]
+|===
+| Entity | Type | Shows
+
+| Open pairing window
+| button
+| Opens the Bluetooth pairing window for `host_agent_pairing_window`
+seconds; pressed again while open, the full time starts over.
+
+| Pairing window
+| binary sensor
+| On while the window is open.
+
+| Paired devices
+| sensor
+| Number of paired devices; their names and addresses are attributes.
+
+| Connected device
+| sensor
+| Name of the connected device, or `none`.
+
+| Audio source
+| sensor
+| `bluetooth`, `mpd` (UPnP or Home Assistant), `bluetooth+mpd` or
+`none`; title, artist and the phone's name are attributes.
+
+| Now playing
+| sensor
+| `Artist - Title` of what plays, as far as the source tells.
+
+| CPU temperature, Memory used, Disk used, Wi-Fi signal
+| sensors
+| Read every `host_agent_health_interval` seconds. Disk is the root file
+system.
+
+| Last boot
+| sensor
+| The boot time; Home Assistant shows the uptime as "3 days ago".
+
+| Undervoltage, Throttled, and each "since boot"
+| binary sensors
+| The firmware's `get_throttled` flags: now, and since the last boot.
+Throttled includes a capped frequency and the soft temperature limit.
+
+| Journal errors
+| sensor
+| Number of journal entries of priority `err` or worse since the agent
+started, from every system and user unit; the most recent
+`host_agent_recent_errors` (time, unit, message) are attributes.
+|===
+
+The health and error entities are in the device's diagnostic section.
+When the agent stops or loses the broker, all of them become unavailable.
+
+=== Topics
+
+Below `host_agent_topic_prefix` (default `pi-agent/<host>`); every state is
+retained.
+
+[cols="2,3",options="header"]
+|===
+| Topic | Payload
+
+| `availability`
+| `online` or `offline`; `offline` is also the agent's will.
+
+| `cmd/pairing`
+| Any message opens the pairing window. Retained messages are ignored, so
+an old command never opens it at a reconnect.
+
+| `state/pairing`
+| `ON` or `OFF`.
+
+| `state/bluetooth`
+| `{"paired": [{"name", "address"}], "connected": [...]}`
+
+| `state/audio`
+| `{"source", "title", "artist", "device", "media"}`
+
+| `state/health`
+| `{"cpu_temp", "undervoltage", "undervoltage_occurred", "throttled",
+"throttled_occurred", "throttled_raw", "memory_used", "disk_used",
+"wifi_signal", "boot_time", "uptime"}`; a value that cannot be read is
+`null`.
+
+| `state/errors`
+| `{"count", "recent": [{"time", "unit", "msg"}]}`, newest first.
+|===
+
+Discovery configs are retained under
+`homeassistant/<component>/<host>/<entity>/config`. The agent publishes
+them at every connect and again whenever Home Assistant announces
+`online` on `homeassistant/status`, so a restarted Home Assistant gets its
+entities back without a restart of the agent.
+
+=== Pairing
+
+Outside the window the adapter is neither discoverable nor pairable, and
+the agent, as BlueZ's default pairing agent (`NoInputNoOutput`), rejects
+every pairing request. During the window phones see the Pi and pair
+without a PIN; a newly paired device is marked trusted, so it reconnects
+later without the window. The agent sets BlueZ's own discoverable and
+pairable timeouts to the window as well, so the adapter closes even if the
+agent dies while the window is open. A restart of `bluetooth` or of the
+host always ends with the window closed.
+
+=== Configuration and operation
+
+The role installs the agent to `/opt/pi-agent/pi_agent/` (owned by root),
+its configuration to `/etc/pi-agent/config.toml` (templated from the
+`host_agent_*` variables, checked with `--check-config` before it is
+written), and the unit to `/etc/systemd/user/pi-agent.service`, enabled
+for `player` only. It adds `player` to the `video` group for `vcgencmd`;
+the first time, that restarts `player`'s user manager, and with it the
+audio services, once.
+
+[source,bash]
+----
+sudo systemctl --user -M player@ status pi-agent
+sudo journalctl _SYSTEMD_USER_UNIT=pi-agent.service _UID=$(id -u player)
+mosquitto_sub -h 127.0.0.1 -t 'pi-agent/#' -v   # needs mosquitto-clients
+----
+
+The playbook needs the `player` user with linger from `audio_output.yml`
+and stops with a message if it is missing.

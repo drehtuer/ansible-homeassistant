@@ -1,0 +1,152 @@
+---
+# Needs the audio user with linger (role audio_output) and, to be useful,
+# the broker (role mqtt_broker) and mpd (role upnp_renderer). The agent
+# itself starts without the broker, BlueZ or mpd and picks them up when
+# they appear, so only the user is a hard requirement here.
+
+# --- The audio user -----------------------------------------------------
+- name: Look up the audio user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ host_agent_user }}"
+    fail_key: false
+
+- name: Assert that the audio user exists
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd.get(host_agent_user) is not none
+    fail_msg: >-
+      User {{ host_agent_user }} does not exist. It is created by the
+      audio_output role: run playbooks/audio_output.yml (or site.yml)
+      first.
+    quiet: true
+
+- name: Remember the audio user's UID
+  ansible.builtin.set_fact:
+    host_agent_uid: "{{ ansible_facts.getent_passwd[host_agent_user][1] }}"
+
+# Without linger the user manager, and with it the agent, would only run
+# while someone is logged in as that user.
+- name: Check that the audio user lingers
+  ansible.builtin.stat:
+    path: /var/lib/systemd/linger/{{ host_agent_user }}
+  register: host_agent_linger
+
+- name: Assert that the audio user lingers
+  ansible.builtin.assert:
+    that:
+      - host_agent_linger.stat.exists
+    fail_msg: >-
+      Linger is not enabled for {{ host_agent_user }}, so its user
+      services would not start at boot. The audio_output role enables it:
+      run playbooks/audio_output.yml first.
+    quiet: true
+
+# --- Packages -----------------------------------------------------------
+- name: Install the agent's libraries and vcgencmd
+  ansible.builtin.apt:
+    name: "{{ host_agent_packages }}"
+    state: present
+
+# vcgencmd talks to the firmware through /dev/vchiq, which belongs to the
+# video group on Ubuntu. Groups reach the user's services only when its
+# manager starts, hence the handler.
+- name: Let the audio user read the firmware's throttling flags
+  ansible.builtin.user:
+    name: "{{ host_agent_user }}"
+    groups: video
+    append: true
+  notify: Restart the audio user's manager
+
+# --- The agent ----------------------------------------------------------
+# Owned by root and not writable by the audio user: the agent cannot
+# change its own code.
+- name: Create the agent's directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ host_agent_dir }}"
+    - "{{ host_agent_dir }}/pi_agent"
+    - "{{ host_agent_config | dirname }}"
+
+- name: Assert that the agent's sources were found
+  ansible.builtin.assert:
+    that:
+      - host_agent_sources | length > 0
+    fail_msg: >-
+      No modules found in {{ role_path }}/../../host_agent/pi_agent/; the
+      role expects to run from this repository.
+    quiet: true
+
+- name: Install the agent's modules
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ host_agent_dir }}/pi_agent/{{ item | basename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ host_agent_sources }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  notify: Restart pi-agent
+
+- name: Find the installed modules
+  ansible.builtin.find:
+    paths: "{{ host_agent_dir }}/pi_agent"
+    patterns: "*.py"
+  register: host_agent_installed
+
+# A module removed from the repository would otherwise stay importable.
+- name: Remove modules the agent no longer has
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ host_agent_installed.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: >-
+    item.path | basename
+    not in (host_agent_sources | map('basename') | list)
+  notify: Restart pi-agent
+
+# The agent checks its configuration with the code just installed, so a
+# bad value fails here instead of in a restart loop. -B: root writes no
+# bytecode into the agent's directory.
+- name: Write the agent's configuration
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: "{{ host_agent_config }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: >-
+      /usr/bin/env PYTHONPATH={{ host_agent_dir }}
+      /usr/bin/python3 -B -P -m pi_agent --check-config --config %s
+  notify: Restart pi-agent
+
+# In /etc/systemd/user/ rather than the user's home: root-owned, and
+# ConditionUser keeps every other user's manager from running it.
+- name: Install the agent's user unit
+  ansible.builtin.template:
+    src: pi-agent.service.j2
+    dest: "{{ host_agent_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart pi-agent
+
+- name: Enable and start the agent
+  become: true
+  become_user: "{{ host_agent_user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ host_agent_uid }}
+  ansible.builtin.systemd_service:
+    name: pi-agent.service
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true

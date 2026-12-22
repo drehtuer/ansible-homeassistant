@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    pi-agent, the host's bridge to Home Assistant over the local MQTT
+    broker: MQTT discovery, the Bluetooth pairing window, Bluetooth and
+    audio status, Pi health and journal errors. Runs as a user unit of
+    the audio user created by the audio_output role.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []
