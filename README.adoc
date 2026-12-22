@@ -137,11 +137,15 @@ Some USB-SATA adapters fail under the Pi 4's UAS driver (I/O errors, a very
 slow disk). Find the adapter's IDs with `lsusb` and add them to
 `system_usb_storage_quirks` in `host_vars/yogsothoth.yml` with the flag `u`,
 which turns UAS off for that adapter, e.g. `"152d:0578:u"`. The system
-playbook adds the parameter to `/boot/firmware/cmdline.txt` and reboots.
+playbook adds the parameter to the kernel command line and reboots.
 
-If the disk does not boot at all because of it, connect it to another
-computer and add `usb-storage.quirks=152d:0578:u` (with your IDs) to the one
-line in `cmdline.txt` on its boot partition.
+Ubuntu's Pi image keeps the kernel and its command line in `current/` on the
+boot partition (and in `new/` while a freshly installed kernel waits for its
+trial boot); the `cmdline.txt` at the top of the partition is not read. If
+the disk does not boot at all because of it, connect it to another computer
+and add `usb-storage.quirks=152d:0578:u` (with your IDs) to the one line in
+`current/cmdline.txt` on its boot partition, and in `new/cmdline.txt` if
+that exists.
 
 [#chezmoi]
 == chezmoi
@@ -168,7 +172,8 @@ password.
 upgraded with `apt upgrade` — never removing one — and the base packages),
 `shell` (tmux, fzf, ripgrep, ...) and `chezmoi` roles; then reboots if an
 upgrade asked for it, sets the USB storage quirks, removes snapd and keeps
-it from coming back, disables cloud-init once the first boot is done, and
+it from coming back, disables cloud-init once the first boot has finished
+(also when it finished with an error), and
 keeps the systemd journal on disk.
 
 | `network.yml`
@@ -248,10 +253,14 @@ How it is set up:
 
 * `/etc/netplan/60-rescue.yaml`: the Ethernet port's link-local
 configuration. It overrides what cloud-init wrote for the port.
-* `/etc/netplan/61-wifi-band.yaml`: the band restriction for the Wi-Fi
-network Imager configured. It holds the network's name only; the
-passphrase stays in cloud-init's `50-cloud-init.yaml`, which the playbook
-never edits.
+* `/etc/netplan/61-wifi-band.yaml`: the Wi-Fi network Imager configured,
+restricted to one band. netplan does not merge an access point defined in
+two files -- the later definition replaces the earlier one whole -- so this
+file repeats the network from cloud-init's `50-cloud-init.yaml` in full,
+passphrase included, readable by root only like that file. The playbook
+copies it under `no_log`, so the passphrase never appears in its output,
+and never edits `50-cloud-init.yaml`, which stays the source: change the
+Wi-Fi there, then re-run `network.yml`.
 * `wifi-powersave-off.service`: turns Wi-Fi power saving off at boot and
 after every network change; the Pi's Wi-Fi chip drops connections with it
 on.

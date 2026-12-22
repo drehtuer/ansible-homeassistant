@@ -13,18 +13,44 @@
   when: system_reboot_required.stat.exists
 
 # --- USB storage quirks -------------------------------------------------
-# cmdline.txt is one line. The usb-storage.quirks= parameter is removed
-# and added back from system_usb_storage_quirks, so the rest of the line
-# stays as the image wrote it.
-- name: Read the kernel command line
+# Ubuntu's Pi image boots through piboot-try: config.txt sets
+# os_prefix=current/, so the firmware reads current/cmdline.txt, and new/
+# while a freshly installed kernel waits for its trial boot. flash-kernel
+# copies current/cmdline.txt into new/ on every kernel install, so a
+# parameter in current/ survives kernel updates. The top-level
+# /boot/firmware/cmdline.txt is not read at all.
+- name: Find the kernel command lines
+  ansible.builtin.find:
+    paths: "{{ system_boot_asset_dirs }}"
+    patterns: cmdline.txt
+  register: system_cmdline_files
+
+- name: Assert that the boot partition has the piboot-try layout
+  ansible.builtin.assert:
+    that:
+      - >-
+        (system_boot_asset_dirs | first) ~ '/cmdline.txt'
+        in (system_cmdline_files.files | map(attribute='path'))
+    fail_msg: >-
+      {{ system_boot_asset_dirs | first }}/cmdline.txt is missing; the boot
+      partition is not laid out as Ubuntu 26.04 lays it out.
+    quiet: true
+
+# Each file is one line. The usb-storage.quirks= parameter is removed and
+# added back from system_usb_storage_quirks, so the rest of the line stays
+# as the image wrote it.
+- name: Read the kernel command lines
   ansible.builtin.slurp:
-    src: "{{ system_cmdline }}"
+    src: "{{ item.path }}"
+  loop: "{{ system_cmdline_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"
   register: system_cmdline_raw
 
 - name: Set the USB storage quirks
   vars:
     system_cmdline_current: >-
-      {{ system_cmdline_raw.content | b64decode | trim }}
+      {{ item.content | b64decode | trim }}
     system_cmdline_rest: >-
       {{ system_cmdline_current.split()
          | reject('match', 'usb-storage\.quirks=') | join(' ') }}
@@ -34,8 +60,11 @@
             if system_usb_storage_quirks | length > 0 else '') }}
   ansible.builtin.copy:
     content: "{{ system_cmdline_wanted }}\n"
-    dest: "{{ system_cmdline }}"
+    dest: "{{ item.source }}"
     mode: "0644"
+  loop: "{{ system_cmdline_raw.results }}"
+  loop_control:
+    label: "{{ item.source }}"
   when: system_cmdline_wanted != system_cmdline_current
   notify: Reboot the host
 
@@ -63,13 +92,21 @@
   failed_when: false
   check_mode: false
 
+# Finished is what matters, not flawless: "error" means it ran to the end
+# but a module failed (e.g. a package Imager asked for could not be
+# installed). Whatever it left undone, the playbooks set up themselves;
+# the provisioning role has already checked the login and sudo.
 - name: Assert that cloud-init has finished its first boot
+  vars:
+    system_cloud_init_status: >-
+      {{ system_cloud_init.stdout
+         | regex_findall('^status: ([a-z]+)', multiline=True)
+         | first | default('unknown') }}
   ansible.builtin.assert:
     that:
       - >-
         system_cloud_init.rc == 127
-        or 'status: done' in system_cloud_init.stdout
-        or 'status: disabled' in system_cloud_init.stdout
+        or system_cloud_init_status in ['done', 'error', 'disabled']
     fail_msg: >-
       cloud-init has not finished ("{{ system_cloud_init.stdout | trim }}").
       Wait for the first boot to complete, or check `cloud-init status

@@ -1,10 +1,16 @@
 ---
 # Kernel quirk flags for USB storage adapters that fail under the UAS
 # driver, as "<vendor>:<product>:<flags>" (`lsusb` shows the IDs; flag `u`
-# disables UAS). Added to cmdline.txt as one usb-storage.quirks= parameter.
+# disables UAS). Added to the kernel command line as one
+# usb-storage.quirks= parameter.
 system_usb_storage_quirks: []
 
 # Disk space the persistent systemd journal may use.
 system_journal_max_use: 500M
 
-system_cmdline: /boot/firmware/cmdline.txt
+# Where Ubuntu's piboot-try keeps the boot assets the firmware reads: the
+# known-good set first (it must exist), then the set awaiting its trial
+# boot. Each one's cmdline.txt gets the quirks.
+system_boot_asset_dirs:
+  - /boot/firmware/current
+  - /boot/firmware/new
