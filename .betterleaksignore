@@ -1,0 +1,8 @@
+# Accepted findings, one betterleaks value fingerprint per line
+# (`printf '%s' "$VALUE" | betterleaks fingerprint`). Each entry says what
+# the value is and why it is not a secret.
+
+# roles/upnp_renderer/defaults/main.yml, upnp_renderer_key_fingerprint:
+# the OpenPGP fingerprint of the upmpdcli PPA's public signing key, as
+# Launchpad publishes it. Public by design.
+994ac535f5ba4dfe098438afda82da1849f082e417f2791744cb35fc087a4ee2
