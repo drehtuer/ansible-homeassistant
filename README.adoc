@@ -239,10 +239,6 @@ see <<mqtt-broker>>.
 | `home_assistant.yml`
 | Home Assistant as a container, on port 8123; see <<home-assistant>>.
 
-| `site.yml`
-| All of the above, in that order. The four playbooks below run on their
-own for now; they join `site.yml` once they have been tested on the Pi.
-
 | `audio_output.yml`
 | The HiFiBerry DAC+ as the only sound card (`config.txt`, then a reboot),
 the `player` user and its PipeWire, at a fixed output level; see
@@ -260,6 +256,9 @@ renderer, and the player Home Assistant uses; see <<upnp-renderer>>. Needs
 | `host_agent.yml`
 | The host agent (<<host-agent>>). Needs the audio user from
 `audio_output.yml`.
+
+| `site.yml`
+| All of the above, in that order.
 |===
 
 Ubuntu's automatic security updates (`unattended-upgrades`) stay as
@@ -781,9 +780,11 @@ The role installs the agent to `/opt/pi-agent/pi_agent/` (owned by root),
 its configuration to `/etc/pi-agent/config.toml` (templated from the
 `host_agent_*` variables, checked with `--check-config` before it is
 written), and the unit to `/etc/systemd/user/pi-agent.service`, enabled
-for `player` only. It adds `player` to the `video` group for `vcgencmd`;
-the first time, that restarts `player`'s user manager, and with it the
-audio services, once.
+for `player` only. For `vcgencmd` it gives the firmware's mailbox device
+`/dev/vcio` to the `video` group with a udev rule
+(`/etc/udev/rules.d/60-vcio.rules`; Ubuntu leaves it root-only) and adds
+`player` to that group; the first time, that restarts `player`'s user
+manager, and with it the audio services, once.
 
 [source,bash]
 ----

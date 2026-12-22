@@ -14,3 +14,15 @@
 
 - name: Home Assistant
   ansible.builtin.import_playbook: home_assistant.yml
+
+- name: Audio output
+  ansible.builtin.import_playbook: audio_output.yml
+
+- name: Bluetooth sink
+  ansible.builtin.import_playbook: bluetooth_sink.yml
+
+- name: UPnP renderer
+  ansible.builtin.import_playbook: upnp_renderer.yml
+
+- name: Host agent
+  ansible.builtin.import_playbook: host_agent.yml
