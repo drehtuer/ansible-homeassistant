@@ -8,3 +8,9 @@
 
 - name: Docker
   ansible.builtin.import_playbook: docker.yml
+
+- name: MQTT broker
+  ansible.builtin.import_playbook: mqtt_broker.yml
+
+- name: Home Assistant
+  ansible.builtin.import_playbook: home_assistant.yml

@@ -28,12 +28,24 @@ def attached(*cmd: str) -> None:
 
 
 @task
+def collections(c: Context) -> None:
+    """Install the Ansible collections pinned in requirements.yml.
+
+    Into .ansible/collections, the only collection path ansible.cfg names.
+    A collection already there at the pinned version is left alone, so this
+    is cheap to run before every task that needs one.
+    """
+    c.run("ansible-galaxy collection install -r requirements.yml", pty=True)
+
+
+@task
 def ping(c: Context) -> None:
     """Check that Ansible reaches the Pi and can run Python there."""
     attached("ansible", "all", "-m", "ansible.builtin.ping")
 
 
 @task(
+    pre=[collections],
     name="run-playbook",
     help={
         "playbook": "Playbook to run, e.g. playbooks/network.yml.",
@@ -52,12 +64,13 @@ def run_playbook(
     attached(*cmd)
 
 
-@task
+@task(pre=[collections])
 def lint(c: Context) -> None:
     """Lint the YAML and the Ansible content of this repository.
 
     vendor/ is excluded by the linters' own configuration: the shared roles
-    are linted in their own repository.
+    are linted in their own repository. The collections come first: the
+    syntax check resolves every module name, community.docker's included.
     """
     c.run("yamllint --strict .", pty=True)
     c.run("ansible-lint", pty=True)

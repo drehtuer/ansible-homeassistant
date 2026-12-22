@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  author: drehtuer
+  description: >-
+    The Mosquitto MQTT broker as a Compose project: anonymous, on the
+    loopback address only, with retained messages persisted on the host.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+dependencies: []
