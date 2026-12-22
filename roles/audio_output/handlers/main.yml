@@ -1,0 +1,17 @@
+---
+# config.txt is read by the firmware at boot only.
+- name: Reboot for the sound card
+  ansible.builtin.reboot:
+    msg: Rebooting for the sound card overlay
+
+# Group changes reach the user's services only through a new user manager.
+- name: Restart the player's user manager
+  ansible.builtin.systemd_service:
+    name: user@{{ audio_output_uid }}.service
+    state: restarted
+  when: audio_output_uid is defined
+
+# The state file is what alsa-restore.service applies at boot.
+- name: Store the mixer settings
+  ansible.builtin.command: alsactl store {{ audio_output_alsa_card }}
+  changed_when: true

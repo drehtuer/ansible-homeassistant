@@ -1,0 +1,94 @@
+---
+# BlueZ as a hidden A2DP sink: bluetoothd on the system bus, and the
+# player's WirePlumber registering the A2DP sink endpoint with it. Who may
+# pair is decided by the host agent (host_agent role), not here.
+
+# --- The player user ----------------------------------------------------
+- name: Look up the player user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ bluetooth_sink_user }}"
+    fail_key: false
+
+- name: Assert that the player user exists
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd[bluetooth_sink_user] is not none
+    fail_msg: >-
+      User {{ bluetooth_sink_user }} does not exist; run
+      playbooks/audio_output.yml first.
+    quiet: true
+
+- name: Remember the player's user id and home
+  ansible.builtin.set_fact:
+    bluetooth_sink_uid: >-
+      {{ ansible_facts.getent_passwd[bluetooth_sink_user][1] }}
+    bluetooth_sink_home: >-
+      {{ ansible_facts.getent_passwd[bluetooth_sink_user][4] }}
+
+# --- BlueZ --------------------------------------------------------------
+- name: Install BlueZ
+  ansible.builtin.apt:
+    name: "{{ bluetooth_sink_packages }}"
+    state: present
+
+# The whole file: the package's copy is comments only.
+- name: Configure BlueZ
+  ansible.builtin.template:
+    src: main.conf.j2
+    dest: /etc/bluetooth/main.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart bluetooth
+
+- name: Start bluetooth
+  ansible.builtin.systemd_service:
+    name: bluetooth
+    enabled: true
+    state: started
+
+- name: Apply the BlueZ configuration now
+  ansible.builtin.meta: flush_handlers
+
+# Nothing else here works without the adapter, so it is checked first. The
+# Pi 4's chip is on a UART; the kernel attaches it (hci_uart) shortly after
+# boot, and bluetoothd needs a moment after a restart.
+- name: Wait for the Bluetooth adapter
+  ansible.builtin.command: bluetoothctl list
+  register: bluetooth_sink_adapters
+  changed_when: false
+  check_mode: false
+  retries: 10
+  delay: 3
+  until: "'Controller' in bluetooth_sink_adapters.stdout"
+
+# --- WirePlumber --------------------------------------------------------
+# Owned by the player, like the rest of its home: its own systemctl --user
+# enable writes into ~/.config too.
+- name: Create the player's WirePlumber configuration directory
+  ansible.builtin.file:
+    path: "{{ bluetooth_sink_home }}/{{ item }}"
+    state: directory
+    owner: "{{ bluetooth_sink_user }}"
+    group: "{{ bluetooth_sink_user }}"
+    mode: "0755"
+  loop:
+    - .config
+    - .config/wireplumber
+    - .config/wireplumber/wireplumber.conf.d
+
+- name: Configure WirePlumber's Bluetooth monitor
+  vars:
+    bluetooth_sink_conf_d: >-
+      {{ bluetooth_sink_home }}/.config/wireplumber/wireplumber.conf.d
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ bluetooth_sink_conf_d }}/{{ item }}"
+    owner: "{{ bluetooth_sink_user }}"
+    group: "{{ bluetooth_sink_user }}"
+    mode: "0644"
+  loop:
+    - 50-bluez-no-seat-monitoring.conf
+    - 51-bluez-a2dp-sink-only.conf
+  notify: Restart WirePlumber

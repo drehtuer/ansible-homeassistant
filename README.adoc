@@ -37,7 +37,8 @@ Plans and requirements live in `openspec/`.
 
 | `roles/`
 | This repository's roles: `provisioning` (guards), `system`, `network`,
-`docker`, `mqtt_broker`, `home_assistant`.
+`docker`, `mqtt_broker`, `home_assistant`, `audio_output`,
+`bluetooth_sink`, `upnp_renderer`.
 
 | `requirements.yml`
 | The Ansible collections the playbooks use (`community.docker`), pinned.
@@ -228,7 +229,22 @@ see <<mqtt-broker>>.
 | Home Assistant as a container, on port 8123; see <<home-assistant>>.
 
 | `site.yml`
-| All of the above, in that order.
+| All of the above, in that order. The three audio playbooks below run on
+their own for now; they join `site.yml` together with the host agent.
+
+| `audio_output.yml`
+| The HiFiBerry DAC+ as the only sound card (`config.txt`, then a reboot),
+the `player` user and its PipeWire, at a fixed output level; see
+<<audio-output>>.
+
+| `bluetooth_sink.yml`
+| BlueZ as a hidden Bluetooth A2DP sink; see <<bluetooth-sink>>. Needs
+`audio_output.yml` first.
+
+| `upnp_renderer.yml`
+| mpd and upmpdcli (from its author's PPA): a UPnP/DLNA and OpenHome
+renderer, and the player Home Assistant uses; see <<upnp-renderer>>. Needs
+`audio_output.yml` first.
 |===
 
 Ubuntu's automatic security updates (`unattended-upgrades`) stay as
@@ -283,6 +299,41 @@ the noise of USB3.
 | `home_assistant_dir`
 | `/srv/homeassistant`
 | Home Assistant's Compose project and configuration directory.
+
+| `audio_output_hifiberry_overlay`
+| `hifiberry-dacplus-std`
+| Device-tree overlay of the sound card; see <<audio-output>>. `""` leaves
+the choice to the board's ID EEPROM.
+
+| `audio_output_alsa_digital_volume`
+| `0dB`
+| Hardware volume of the DAC, `0dB` down to `-103.5dB` in 0.5 dB steps.
+
+| `audio_output_user`
+| `player`
+| The user whose session runs the audio services. `bluetooth_sink_user`
+and `upnp_renderer_user` have the same default; change them together.
+
+| `bluetooth_sink_name`
+| the host name
+| The name phones show for the Pi.
+
+| `bluetooth_sink_pairing_window`
+| `120`
+| Seconds the Pi stays discoverable and pairable once the pairing window
+is opened.
+
+| `upnp_renderer_name`
+| the host name
+| The renderer's name in UPnP/DLNA and OpenHome apps.
+
+| `upnp_renderer_interface`
+| `wlan0`
+| The only interface the renderer is announced on.
+
+| `upnp_renderer_mpd_port`
+| `6600`
+| mpd's control port, on `127.0.0.1` only.
 |===
 
 [#rescue-port]
@@ -408,3 +459,126 @@ is Home Assistant's and yours; the playbook never touches it.
 New Home Assistant versions arrive as pull requests; see
 <<image-updates>>, which also covers enabling Renovate for this
 repository.
+
+[#audio-output]
+== Audio output
+
+The HiFiBerry DAC+ (Standard, revision 2.6, RCA out) is the only sound
+card; on-board and HDMI audio are off. Everything that plays sound runs in
+the session of the system user `player`, which lingers: its
+`systemd --user` starts at boot without a login. PipeWire and WirePlumber
+run there and mix every source in software, so Bluetooth, UPnP and Home
+Assistant can play at the same time. Only `player` runs PipeWire; the
+packages' default of starting it in every user's session is turned off, so
+an SSH login does not start a second sound server.
+
+The overlay is `audio_output_hifiberry_overlay`. The board also identifies
+itself through its ID EEPROM, and the firmware maps it to
+`hifiberry-dacplus-std` on its own; the role turns that lookup off
+(`force_eeprom_read=0`) so the variable alone decides. If `aplay -l` does
+not list the HiFiBerry after the reboot, set
+`audio_output_hifiberry_overlay: hifiberry-dacplus` (the overlay for boards
+with oscillators) and run the playbook again.
+
+`audio_output.yml` changes three things in `/boot/firmware/config.txt` and
+reboots. If the Pi does not boot cleanly afterwards, log in through the
+<<rescue-port>> (or mount the disk on another computer) and undo them:
+
+* `dtparam=audio=off` back to `dtparam=audio=on`,
+* `dtoverlay=vc4-kms-v3d,noaudio` back to `dtoverlay=vc4-kms-v3d`,
+* delete the block between `# BEGIN ANSIBLE MANAGED BLOCK audio_output` and
+`# END ANSIBLE MANAGED BLOCK audio_output` (`force_eeprom_read=0` and the
+`dtoverlay=` line).
+
+`config.txt` is the one at the top of the boot partition; the overlays are
+in `current/overlays/`.
+
+Volume: the DAC's hardware volume (its ALSA `Digital` control) is fixed at
+`audio_output_alsa_digital_volume` and stored for the next boot, and the
+PipeWire sink is fixed at 100 %. The stereo's volume knob sets the
+loudness. A phone, a UPnP app or Home Assistant changes only the volume of
+its own stream, so a quiet phone does not make an announcement quiet.
+
+To look at the session (as the login user):
+
+[source,bash]
+----
+sudo -u player XDG_RUNTIME_DIR=/run/user/$(id -u player) wpctl status
+sudo -u player XDG_RUNTIME_DIR=/run/user/$(id -u player) \
+  systemctl --user status pipewire wireplumber
+----
+
+[#bluetooth-sink]
+== Bluetooth sink
+
+Phones play to the Pi over Bluetooth A2DP under the name
+`bluetooth_sink_name`. The Pi offers no headset or hands-free profile, so
+calls stay on the phone. A phone paired once is trusted and reconnects
+whenever it picks the Pi as its output, also after a reboot.
+
+Outside a pairing window the Pi is hidden and refuses new pairings. The
+window is opened from Home Assistant, with the button of the host agent;
+it stays open for `bluetooth_sink_pairing_window` seconds and closes on
+its own, also when the agent or the Pi restarts in between. Open the
+window, then pair from the phone's Bluetooth settings; no PIN is asked.
+
+Removing a paired phone is done over SSH:
+
+[source,bash]
+----
+bluetoothctl devices Paired
+bluetoothctl remove <address>
+----
+
+How it is set up:
+
+* BlueZ (`/etc/bluetooth/main.conf`): name, device class (loudspeaker),
+discoverable and pairable timeouts of `bluetooth_sink_pairing_window`, no
+pairing without an agent, adapter powered at boot. The Pi 4's Bluetooth
+chip is attached by the kernel; Ubuntu's `pi-bluetooth` package is empty on
+26.04 and is not installed.
+* WirePlumber (`~player/.config/wireplumber/wireplumber.conf.d/`): Bluetooth
+also without a login seat (a lingering user never has one), and the A2DP
+sink role only.
+
+[#upnp-renderer]
+== UPnP renderer
+
+The Pi is a UPnP/DLNA media renderer named `upnp_renderer_name`: a control
+app on a phone (e.g. BubbleUPnP) lists it and sends it music. It also
+offers the OpenHome services; apps that use them hand the Pi the whole
+playlist, which plays on after the phone's screen turns off or the app is
+closed. The Pi offers no media server, only the renderer.
+
+upmpdcli comes from its author's Launchpad PPA
+(`ppa:jean-francois-dockes/upnpp1`); the Ubuntu archive has none for
+26.04. The PPA's signing key is in `roles/upnp_renderer/files/`, with its
+fingerprint `BD1E C68C AB92 BBD5 6698  F1C5 0797 1A38 C8A2 CA38` in the
+role's defaults, which also say how to refresh it. An APT pin keeps the PPA
+from replacing any package the Ubuntu archive has. upmpdcli announces the
+renderer on Wi-Fi (`upnp_renderer_interface`) only, never on the rescue
+port.
+
+upmpdcli plays through mpd, which listens on `127.0.0.1:6600` only, and
+both run as user units of `player`; the packages' system services are
+masked. mpd plays streams only: no music directory, no database. After a
+restart it keeps its queue but starts paused.
+
+Home Assistant uses the same mpd. Add, in Home Assistant's UI:
+
+* the *Music Player Daemon (MPD)* integration with host `127.0.0.1` and
+port `6600`: a media player for URLs, radio streams and text-to-speech;
+* optionally the *DLNA Digital Media Renderer* integration, which discovers
+the renderer by itself.
+
+Both share one player queue. A sound Home Assistant plays replaces what a
+UPnP app was playing, and that music stays stopped until the app starts it
+again. A Bluetooth stream is not affected: PipeWire mixes it with mpd.
+
+Checks:
+
+[source,bash]
+----
+echo status | nc -q1 127.0.0.1 6600   # on the Pi: mpd answers
+nc -vz yogsothoth.local 6600          # from another device: refused
+----

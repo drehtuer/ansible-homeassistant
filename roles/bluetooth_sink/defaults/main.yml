@@ -1,0 +1,22 @@
+---
+# The name phones show for the Pi.
+bluetooth_sink_name: "{{ inventory_hostname }}"
+
+# Seconds the Pi stays discoverable and pairable once the pairing window
+# opens. BlueZ's own timeouts (DiscoverableTimeout, PairableTimeout) close
+# it after this time even if the host agent, which opens it, has died.
+bluetooth_sink_pairing_window: 120
+
+# Class of Device: service classes Audio and Rendering, major class
+# Audio/Video, minor class Loudspeaker. Phones pick the icon and the audio
+# profile by it.
+bluetooth_sink_class: "0x240414"
+
+# The user audio_output created; WirePlumber in its session drives BlueZ.
+bluetooth_sink_user: player
+
+# pi-bluetooth is not installed: on Ubuntu 26.04 it is an empty
+# transitional package ("bluetooth setup is now handled entirely by the
+# kernel drivers"); the first Pi shows hci0 without it (hci_uart, btbcm).
+bluetooth_sink_packages:
+  - bluez

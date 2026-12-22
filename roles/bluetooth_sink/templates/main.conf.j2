@@ -1,0 +1,22 @@
+# Managed by Ansible (role bluetooth_sink).
+#
+# The package's own main.conf is all comments; every setting not named here
+# keeps BlueZ's default. Pairing is gated by the host agent: it keeps the
+# adapter hidden and not pairable, opens both for the pairing window, and
+# is the agent that accepts the pairing.
+[General]
+Name = {{ bluetooth_sink_name }}
+Class = {{ bluetooth_sink_class }}
+
+# A window the agent opens closes after this many seconds even without the
+# agent. A non-zero timeout also keeps BlueZ from restoring a stored
+# "discoverable" at start, so the Pi is hidden after every restart.
+DiscoverableTimeout = {{ bluetooth_sink_pairing_window }}
+PairableTimeout = {{ bluetooth_sink_pairing_window }}
+
+# No pairing without a registered agent.
+AlwaysPairable = false
+
+[Policy]
+# Power the adapter on when bluetoothd finds it, at boot included.
+AutoEnable = true

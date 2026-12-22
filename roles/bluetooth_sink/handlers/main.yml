@@ -1,0 +1,20 @@
+---
+# A restart also closes any open pairing window (design.md: the window
+# never survives a restart of the Bluetooth services).
+- name: Restart bluetooth
+  ansible.builtin.systemd_service:
+    name: bluetooth
+    state: restarted
+
+# WirePlumber reads its configuration at start only. Run as the player,
+# against its user manager (audio_output role, "Manage the player's
+# session").
+- name: Restart WirePlumber
+  become: true
+  become_user: "{{ bluetooth_sink_user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ bluetooth_sink_uid }}
+  ansible.builtin.systemd_service:
+    name: wireplumber.service
+    scope: user
+    state: restarted

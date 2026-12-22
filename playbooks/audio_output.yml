@@ -1,0 +1,15 @@
+---
+# The HiFiBerry DAC+ as the only sound card (config.txt and a reboot), and
+# the player user whose lingering session runs PipeWire and WirePlumber.
+# The bluetooth_sink and upnp_renderer playbooks build on it.
+- name: Configure the audio output
+  hosts: all
+  # unattended-upgrades holds the dpkg lock for many minutes after the
+  # first boot and on its daily run; wait for it instead of failing after
+  # apt's default 60 seconds.
+  module_defaults:
+    ansible.builtin.apt:
+      lock_timeout: 1800
+  roles:
+    - provisioning
+    - audio_output

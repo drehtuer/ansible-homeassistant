@@ -1,0 +1,23 @@
+# Managed by Ansible (role upnp_renderer).
+#
+# upmpdcli as a renderer only, in front of the player's mpd. Every setting
+# not named here keeps upmpdcli's default; no media server is configured
+# and no plugin package is installed.
+
+friendlyname = {{ upnp_renderer_name }}
+ohproductroom = {{ upnp_renderer_name }}
+
+# Announce on Wi-Fi only, never on the rescue port.
+upnpiface = {{ upnp_renderer_interface }}
+
+# UPnP AV for plain DLNA control points, OpenHome for apps that hand over a
+# whole playlist, which then plays on after the phone sleeps.
+upnpav = 1
+openhome = 1
+
+mpdhost = 127.0.0.1
+mpdport = {{ upnp_renderer_mpd_port }}
+
+# The renderer's UUID and the OpenHome queue's metadata, in the player's
+# home: control points see the same renderer after a restart.
+cachedir = {{ upnp_renderer_home }}/.cache/upmpdcli

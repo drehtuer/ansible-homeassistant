@@ -1,0 +1,23 @@
+---
+# Both run as the player, against its user manager (audio_output role,
+# "Manage the player's session").
+- name: Restart mpd
+  become: true
+  become_user: "{{ upnp_renderer_user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ upnp_renderer_uid }}
+  ansible.builtin.systemd_service:
+    name: mpd.service
+    scope: user
+    state: restarted
+
+- name: Restart upmpdcli
+  become: true
+  become_user: "{{ upnp_renderer_user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ upnp_renderer_uid }}
+  ansible.builtin.systemd_service:
+    name: upmpdcli.service
+    scope: user
+    state: restarted
+    daemon_reload: true
