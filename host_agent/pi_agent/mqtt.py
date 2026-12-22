@@ -55,7 +55,9 @@ class MqttLink:
         self._loop = loop
         self._on_connected = on_connected
         self._on_message = on_message
+        self._failing = False
         client.on_connect = self._handle_connect
+        client.on_connect_fail = self._handle_connect_fail
         client.on_disconnect = self._handle_disconnect
         client.on_message = self._handle_message
 
@@ -74,14 +76,22 @@ class MqttLink:
         self._client.publish(topic, payload, qos=QOS, retain=retain)
 
     def stop(self, timeout: float = 5.0) -> None:
-        """Say ``offline`` (a clean disconnect sends no will), then stop."""
+        """Say ``offline`` (a clean disconnect sends no will), then stop.
+
+        Without a connection there is nobody to tell, and paho's thread
+        may sit in a connection attempt that ``loop_stop`` would wait
+        for; it is a daemon thread and ends with the process instead.
+        """
+        if not self._client.is_connected():
+            self._client.disconnect()
+            return
         info = self._client.publish(
             self._topics.availability, "offline", qos=QOS, retain=True
         )
         try:
             info.wait_for_publish(timeout)
         except (RuntimeError, ValueError) as error:
-            # Not connected: the will has done or will do it.
+            # Lost the connection meanwhile: the will does it.
             log.debug("offline not published: %s", error)
         self._client.disconnect()
         self._client.loop_stop()
@@ -99,6 +109,7 @@ class MqttLink:
         if reason_code.is_failure:
             log.error("Broker refused the connection: %s", reason_code)
             return
+        self._failing = False
         log.info("Connected to the broker")
         # Subscribed here, not once: a reconnect with a clean session has
         # forgotten them.
@@ -106,6 +117,12 @@ class MqttLink:
             [(self._topics.cmd_pairing, QOS), (self._topics.ha_status, QOS)]
         )
         self._loop.call_soon_threadsafe(self._on_connected)
+
+    def _handle_connect_fail(self, client: Any, userdata: Any) -> None:
+        # paho retries by itself; say so once, not at every attempt.
+        if not self._failing:
+            self._failing = True
+            log.warning("Broker not reachable; retrying")
 
     def _handle_disconnect(
         self,
@@ -115,7 +132,9 @@ class MqttLink:
         reason_code: Any,
         properties: Any,
     ) -> None:
-        log.warning("Disconnected from the broker: %s", reason_code)
+        # Reason 0 is our own disconnect() at shutdown.
+        level = logging.INFO if reason_code == 0 else logging.WARNING
+        log.log(level, "Disconnected from the broker: %s", reason_code)
 
     def _handle_message(
         self, client: Any, userdata: Any, message: Any

@@ -6,6 +6,7 @@ import asyncio
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from paho.mqtt import client as paho
 from paho.mqtt.reasoncodes import ReasonCode
 from pi_agent.mqtt import MqttLink, make_client
@@ -18,9 +19,14 @@ class FakeClient:
     def __init__(self) -> None:
         self.calls: list[tuple[Any, ...]] = []
         self.on_connect: Any = None
+        self.on_connect_fail: Any = None
         self.on_disconnect: Any = None
         self.on_message: Any = None
         self.publish_rc_error: Exception | None = None
+        self.connected = True
+
+    def is_connected(self) -> bool:
+        return self.connected
 
     def __getattr__(self, name: str) -> Any:
         def record(*args: Any, **kwargs: Any) -> Any:
@@ -117,6 +123,27 @@ def test_refused_connection_does_nothing() -> None:
     asyncio.run(scenario())
 
 
+def test_connection_failures_are_logged_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        client, _, _ = make_link(loop)
+        with caplog.at_level("WARNING", logger="pi_agent.mqtt"):
+            client.on_connect_fail(client, None)
+            client.on_connect_fail(client, None)
+        assert len(caplog.records) == 1
+        # After a successful connection, the next failure is news again.
+        success = ReasonCode(paho.PacketTypes.CONNACK, identifier=0)
+        client.on_connect(client, None, None, success, None)
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="pi_agent.mqtt"):
+            client.on_connect_fail(client, None)
+        assert len(caplog.records) == 1
+    finally:
+        loop.close()
+
+
 def test_messages_reach_the_loop() -> None:
     async def scenario() -> None:
         client, recorder, _ = make_link(asyncio.get_running_loop())
@@ -140,11 +167,17 @@ def test_stop_publishes_offline_then_disconnects() -> None:
         assert client.names() == ["publish", "disconnect", "loop_stop"]
         assert client.calls[0][1] == ("pi-agent/pi/availability", "offline")
         assert client.calls[0][2] == {"qos": 1, "retain": True}
-        # Not connected: stopping still works.
+        # The connection dropped while waiting: stopping still works.
         client.calls.clear()
         client.publish_rc_error = RuntimeError("not connected")
         link.stop()
         assert client.names() == ["publish", "disconnect", "loop_stop"]
+        # Never connected: no offline to send, and no waiting for paho's
+        # thread, which may be stuck in a connection attempt.
+        client.calls.clear()
+        client.connected = False
+        link.stop()
+        assert client.names() == ["disconnect"]
     finally:
         loop.close()
 
@@ -180,5 +213,19 @@ def test_real_client_accepts_the_link() -> None:
         assert client.on_connect is not None
         assert client.on_message is not None
         assert client.on_disconnect is not None
+    finally:
+        loop.close()
+
+
+def test_disconnect_levels(caplog: pytest.LogCaptureFixture) -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        client, _, _ = make_link(loop)
+        normal = ReasonCode(paho.PacketTypes.DISCONNECT, identifier=0)
+        lost = ReasonCode(paho.PacketTypes.DISCONNECT, "Unspecified error")
+        with caplog.at_level("INFO", logger="pi_agent.mqtt"):
+            client.on_disconnect(client, None, None, normal, None)
+            client.on_disconnect(client, None, None, lost, None)
+        assert [r.levelname for r in caplog.records] == ["INFO", "WARNING"]
     finally:
         loop.close()

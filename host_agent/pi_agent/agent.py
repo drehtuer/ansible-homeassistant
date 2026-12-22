@@ -268,7 +268,9 @@ class Agent:
         self._publish_json(self.topics.state_health, await self._read_health())
 
     def on_journal_entry(self, fields: Mapping[str, Any]) -> None:
-        self.errors.add(entry_from_fields(fields))
+        entry = entry_from_fields(fields)
+        log.debug("Journal error from %s", entry.unit)
+        self.errors.add(entry)
         if self._errors_timer is None:
             self._errors_timer = self._loop.call_later(
                 ERRORS_DELAY, self._publish_errors
