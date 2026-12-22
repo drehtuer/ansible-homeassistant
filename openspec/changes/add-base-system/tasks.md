@@ -32,7 +32,7 @@
 - [ ] 4.1 Install and enable `avahi-daemon`; verify `<hostname>.local` resolves from a LAN device
 - [ ] 4.2 Write `/etc/netplan/60-rescue.yaml` (eth0 link-local IPv4/IPv6 only, no DHCP, optional), validate with `netplan generate`, apply; verify `netplan get network.ethernets.eth0` shows DHCP off and a laptop on a direct cable reaches `ssh <user>@<hostname>.local`
 - [ ] 4.3 Assert IPv4 and IPv6 forwarding are disabled; verify the assertion fails when `net.ipv4.ip_forward` is 1 and passes otherwise
-- [ ] 4.4 Read the SSID with `netplan get` under `no_log`, write `/etc/netplan/61-wifi-band.yaml` with `band: 5GHz` (`network_wifi_band`), validate and apply after the rescue port tasks; verify a `-v` run shows no passphrase and `iw dev wlan0 link` reports a 5 GHz frequency
+- [ ] 4.4 Read the access points from `/etc/netplan/50-cloud-init.yaml` under `no_log`, write them complete to `/etc/netplan/61-wifi-band.yaml` with `band: 5GHz` added (`network_wifi_band`; netplan replaces, not merges, an access point defined twice), validate and apply after the rescue port tasks; verify a `-v` run shows no passphrase and `iw dev wlan0 link` reports a 5 GHz frequency
 - [ ] 4.5 Add `iw` and the `wifi-powersave-off.service` oneshot unit; verify `iw dev wlan0 get power_save` is `off` after a reboot
 - [x] 4.6 Add `playbooks/network.yml` and document the rescue-port procedure (cable, wait for a link-local address, `ssh <user>@<hostname>.local`, IPv6 fallback) and `network_wifi_band` in `README.adoc`; verify `invoke lint` passes and the document renders without warnings
 

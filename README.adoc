@@ -253,10 +253,14 @@ How it is set up:
 
 * `/etc/netplan/60-rescue.yaml`: the Ethernet port's link-local
 configuration. It overrides what cloud-init wrote for the port.
-* `/etc/netplan/61-wifi-band.yaml`: the band restriction for the Wi-Fi
-network Imager configured. It holds the network's name only; the
-passphrase stays in cloud-init's `50-cloud-init.yaml`, which the playbook
-never edits.
+* `/etc/netplan/61-wifi-band.yaml`: the Wi-Fi network Imager configured,
+restricted to one band. netplan does not merge an access point defined in
+two files -- the later definition replaces the earlier one whole -- so this
+file repeats the network from cloud-init's `50-cloud-init.yaml` in full,
+passphrase included, readable by root only like that file. The playbook
+copies it under `no_log`, so the passphrase never appears in its output,
+and never edits `50-cloud-init.yaml`, which stays the source: change the
+Wi-Fi there, then re-run `network.yml`.
 * `wifi-powersave-off.service`: turns Wi-Fi power saving off at boot and
 after every network change; the Pi's Wi-Fi chip drops connections with it
 on.

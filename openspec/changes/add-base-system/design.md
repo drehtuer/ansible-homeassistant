@@ -103,21 +103,31 @@ boot. Nothing in the repository needs `ansible-vault`, so there is no
 Ansible owns the whole Wi-Fi definition. Rejected by the owner: no secrets
 in the repository, encrypted or not.
 
-### Network: netplan drop-ins that never contain the passphrase
+### Network: netplan drop-ins; cloud-init's file is never edited
 
 cloud-init writes `/etc/netplan/50-cloud-init.yaml` with the Wi-Fi access
 point and its passphrase, and usually `eth0` with DHCP. Netplan merges all
 files in `/etc/netplan/` in lexical order, mappings merged, later scalars
-winning, so the `network` role adds its own files and never edits that one:
+winning -- except Wi-Fi access points: an access point defined again in a
+later file replaces the earlier definition whole (found on the Pi with
+netplan 1.2: a drop-in with only `band` dropped the passphrase and took the
+Pi off Wi-Fi; `netplan set` behaves the same). The `network` role adds its
+own files and never edits cloud-init's:
 
 - `60-rescue.yaml`: `ethernets: eth0: { dhcp4: false, dhcp6: false,
   link-local: [ ipv4, ipv6 ], optional: true }`. `optional` keeps boot from
   waiting for a cable. No addresses, no routes, no nameservers.
-- `61-wifi-band.yaml`: `wifis: wlan0: access-points: "<SSID>": { band:
-  5GHz }` (host variable `network_wifi_band`, default `5GHz`; empty removes the
-  file). The SSID is read from `netplan get network.wifis.wlan0` in a task
-  with `no_log: true` that extracts only the access point's name; nothing
-  else of the output is kept, printed or stored.
+- `61-wifi-band.yaml`: each access point of `50-cloud-init.yaml` for
+  `wlan0`, complete, with `band: 5GHz` added (host variable
+  `network_wifi_band`, default `5GHz`; empty removes the file). Because of
+  the replacement rule above it must carry the passphrase: it is read from
+  `50-cloud-init.yaml` (not from netplan's merged view, so a broken drop-in
+  is repaired rather than copied) and written under `no_log: true` and
+  `diff: false`, mode 0600 root, like its source. The passphrase still
+  never enters the repository or the output; it now exists in two
+  root-only files on the host. Alternative considered: rewriting
+  `50-cloud-init.yaml` with the band added -- one copy, but undoing the
+  restriction would mean editing cloud-init's file again.
 - Wi-Fi power saving: netplan has no key for it, so a oneshot unit
   `wifi-powersave-off.service` (after `sys-subsystem-net-devices-wlan0.device`)
   runs `iw dev wlan0 set power_save off` on every boot; `iw` is installed.
