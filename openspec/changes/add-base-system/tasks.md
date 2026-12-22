@@ -14,7 +14,7 @@
 ## 2. Provisioning guards and first boot
 
 - [x] 2.1 Write the first-boot section of `README.adoc`: bootloader "USB Boot" utility image, Imager settings (Ubuntu Server 26.04 LTS 64-bit onto the USB3 disk, hostname, user, password, SSH key, Wi-Fi with country, time zone), checking `sudo -n true`, and the `system_usb_storage_quirks` fallback; verify it renders without warnings
-- [ ] 2.2 Implement the `provisioning` role asserting Raspberry Pi 4, Ubuntu 26.04 aarch64, a root file system not on `mmcblk`, and passwordless sudo, plus `playbooks/provisioning.yml`; verify `invoke run-playbook --playbook=playbooks/provisioning.yml` passes on the Pi
+- [x] 2.2 Implement the `provisioning` role asserting Raspberry Pi 4, Ubuntu 26.04 aarch64, a root file system not on `mmcblk`, and passwordless sudo, plus `playbooks/provisioning.yml`; verify `invoke run-playbook --playbook=playbooks/provisioning.yml` passes on the Pi
 - [ ] 2.3 Add `system_usb_storage_quirks` handling to `/boot/firmware/current/cmdline.txt` and, while it exists, `new/cmdline.txt` (no entry when the list is empty); verify `--check` reports no change with the default empty list
 - [ ] 2.4 Verify `invoke ping` reaches the freshly imaged Pi by `<hostname>.local` (if the image does not announce itself over mDNS yet, use its IP once and note it in the first-boot section until the network playbook has run)
 
