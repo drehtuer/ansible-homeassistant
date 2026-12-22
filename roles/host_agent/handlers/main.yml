@@ -1,0 +1,21 @@
+---
+# In this order: a restarted manager starts the agent with the new
+# groups, and the agent's own restart then finds it running.
+
+# Restarts every user service of the audio user (PipeWire, mpd, ...) for
+# a moment; only needed once, when the group is first added.
+- name: Restart the audio user's manager
+  ansible.builtin.systemd_service:
+    name: user@{{ host_agent_uid }}.service
+    state: restarted
+
+- name: Restart pi-agent
+  become: true
+  become_user: "{{ host_agent_user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ host_agent_uid }}
+  ansible.builtin.systemd_service:
+    name: pi-agent.service
+    scope: user
+    state: restarted
+    daemon_reload: true

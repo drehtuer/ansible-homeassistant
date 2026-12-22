@@ -1,0 +1,27 @@
+---
+# Fixed paths, not settings: the README and the unit refer to them.
+host_agent_dir: /opt/pi-agent
+host_agent_config: /etc/pi-agent/config.toml
+host_agent_unit: /etc/systemd/user/pi-agent.service
+
+# The agent's modules in this repository (host_agent/pi_agent/), listed
+# here so the role installs exactly these and removes any others: a
+# copied directory would also carry local __pycache__ directories.
+host_agent_sources: >-
+  {{ query('ansible.builtin.fileglob',
+           role_path ~ '/../../host_agent/pi_agent/*.py') | sort }}
+
+# Ubuntu 26.04 archive packages: the agent's libraries, and vcgencmd for
+# the firmware's throttling flags. Checked on the Pi with apt-cache
+# (2026-12-22, task 4.1 of add-audio-player): python3-paho-mqtt 2.1.0-1,
+# python3-dbus-next 0.2.3-6, python3-mpd 3.1.2-2 (universe),
+# python3-systemd 235-1build9 (main, already installed). The only package
+# `apt-cache search vcgencmd` finds is raspi-utils-core ("Raspberry Pi
+# specific utilities - core tools"; libraspberrypi-bin on older
+# releases). The Pi runs Python 3.14.
+host_agent_packages:
+  - python3-paho-mqtt
+  - python3-dbus-next
+  - python3-mpd
+  - python3-systemd
+  - raspi-utils-core

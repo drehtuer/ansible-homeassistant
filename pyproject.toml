@@ -16,9 +16,29 @@ dev = [
   "ansible-lint>=26.11",
   "invoke>=3.0",
   "prek>=0.6.0",
+  "pytest>=9.0",
   "yamllint>=1.38",
+  # The host agent's runtime libraries, for its unit tests only: on the Pi
+  # they come from the Ubuntu archive, so they are pinned to the archive's
+  # versions (26.04: python3-paho-mqtt 2.1.0, python3-dbus-next 0.2.3) and
+  # the tests exercise the same API. python3-mpd and python3-systemd are
+  # not here: the tests replace them, and python-systemd needs a C build.
+  "dbus-next==0.2.3",
+  "paho-mqtt==2.1.0",
 ]
 
 [tool.uv]
 # A dependency manifest, not a distributable package.
 package = false
+
+[tool.pytest.ini_options]
+# The host agent's unit tests (tests/) import its package from host_agent/,
+# the directory the host_agent role deploys to /opt/pi-agent.
+testpaths = ["tests"]
+pythonpath = ["host_agent"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+# dbus-next 0.2.3 uses a typing helper Python 3.14 deprecates; the Pi
+# runs 3.14 with the same dbus-next, so this is noise, not a warning.
+filterwarnings = [
+  "ignore:'typing.no_type_check_decorator' is deprecated:DeprecationWarning",
+]

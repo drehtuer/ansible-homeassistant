@@ -1,0 +1,31 @@
+# Managed by Ansible (role host_agent).
+#
+# pi-agent's configuration (README.adoc, "Host agent"). Strings are
+# written as JSON strings, which TOML reads the same way.
+
+[device]
+name = {{ host_agent_device_name | to_json }}
+
+[mqtt]
+host = {{ host_agent_mqtt_host | to_json }}
+port = {{ host_agent_mqtt_port | int }}
+discovery_prefix = {{ host_agent_discovery_prefix | to_json }}
+topic_prefix = {{ host_agent_topic_prefix | to_json }}
+
+[bluetooth]
+adapter = {{ host_agent_bluetooth_adapter | to_json }}
+pairing_window = {{ host_agent_pairing_window | int }}
+
+[mpd]
+host = {{ host_agent_mpd_host | to_json }}
+port = {{ host_agent_mpd_port | int }}
+
+[status]
+interval = {{ host_agent_status_interval | float }}
+
+[health]
+interval = {{ host_agent_health_interval | float }}
+wifi_interface = {{ host_agent_wifi_interface | to_json }}
+
+[errors]
+recent = {{ host_agent_recent_errors | int }}

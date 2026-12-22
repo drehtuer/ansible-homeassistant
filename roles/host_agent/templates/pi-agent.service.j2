@@ -1,0 +1,28 @@
+# Managed by Ansible (role host_agent).
+#
+# pi-agent, the bridge between this host and Home Assistant (README.adoc,
+# "Host agent"). A user unit, enabled for {{ host_agent_user }} only: it
+# starts with that user's lingering manager at boot and shares the audio
+# session with PipeWire and mpd. Root owns the file, so the agent cannot
+# change how it is started.
+[Unit]
+Description=pi-agent: Home Assistant bridge over MQTT
+Documentation=https://github.com/drehtuer/ansible-homeassistant
+ConditionUser={{ host_agent_user }}
+# Ordering only; the agent copes with either not running yet.
+After=pipewire.service mpd.service
+
+[Service]
+Type=exec
+# -P: no working directory on sys.path, so nothing but the installed
+# package and the standard library can be imported.
+WorkingDirectory={{ host_agent_dir }}
+Environment=PYTHONPATH={{ host_agent_dir }}
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -P -m pi_agent --config {{ host_agent_config }}
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
