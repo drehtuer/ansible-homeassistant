@@ -48,9 +48,20 @@
     name: "{{ host_agent_packages }}"
     state: present
 
-# vcgencmd talks to the firmware through /dev/vchiq, which belongs to the
-# video group on Ubuntu. Groups reach the user's services only when its
-# manager starts, hence the handler.
+# vcgencmd talks to the firmware through /dev/vcio, which Ubuntu leaves
+# root-only (checked on the Pi: no udev rule, mode 0600, and no sysfs
+# get_throttled to fall back on). A udev rule gives it to the video group;
+# the audio user joins that group. Groups reach the user's services only
+# when its manager starts, hence the handler.
+- name: Give the firmware's mailbox device to the video group
+  ansible.builtin.copy:
+    src: 60-vcio.rules
+    dest: /etc/udev/rules.d/60-vcio.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply the mailbox device rule
+
 - name: Let the audio user read the firmware's throttling flags
   ansible.builtin.user:
     name: "{{ host_agent_user }}"

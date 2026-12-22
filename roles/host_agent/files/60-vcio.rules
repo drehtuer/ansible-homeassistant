@@ -1,0 +1,7 @@
+# Managed by Ansible (role host_agent).
+#
+# vcgencmd reaches the firmware's mailbox through /dev/vcio. Ubuntu leaves
+# it root-only; Raspberry Pi OS gives it to the video group, as here, so
+# the host agent (its user is in that group) can read the throttling
+# flags. /dev/vchiq stays root-only: vcgencmd does not need it.
+KERNEL=="vcio", GROUP="video", MODE="0660"
