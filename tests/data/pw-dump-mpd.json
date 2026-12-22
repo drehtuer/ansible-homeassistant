@@ -1,0 +1,207 @@
+[
+  {
+    "id": 0,
+    "type": "PipeWire:Interface:Core",
+    "version": 4,
+    "permissions": [
+      "r",
+      "w",
+      "x",
+      "m"
+    ],
+    "info": {
+      "cookie": 1234567890,
+      "user-name": "player",
+      "host-name": "yogsothoth",
+      "version": "1.4.9",
+      "name": "pipewire-0",
+      "change-mask": [
+        "props"
+      ],
+      "props": {
+        "config.name": "pipewire.conf",
+        "core.name": "pipewire-0",
+        "default.clock.rate": 48000,
+        "object.id": 0,
+        "object.serial": 0
+      }
+    }
+  },
+  {
+    "id": 33,
+    "type": "PipeWire:Interface:Device",
+    "version": 3,
+    "permissions": [
+      "r",
+      "w",
+      "x",
+      "m"
+    ],
+    "info": {
+      "change-mask": [
+        "props",
+        "params"
+      ],
+      "props": {
+        "alsa.card": 0,
+        "alsa.card_name": "snd_rpi_hifiberry_dacplus",
+        "device.api": "alsa",
+        "device.name": "alsa_card.platform-soc_sound",
+        "media.class": "Audio/Device",
+        "object.id": 33
+      },
+      "params": {}
+    }
+  },
+  {
+    "id": 44,
+    "type": "PipeWire:Interface:Node",
+    "version": 3,
+    "permissions": [
+      "r",
+      "w",
+      "x",
+      "m"
+    ],
+    "info": {
+      "max-input-ports": 65,
+      "max-output-ports": 0,
+      "change-mask": [
+        "input-ports",
+        "output-ports",
+        "state",
+        "props",
+        "params"
+      ],
+      "n-input-ports": 2,
+      "n-output-ports": 2,
+      "state": "running",
+      "error": null,
+      "props": {
+        "alsa.card": 0,
+        "api.alsa.path": "front:0",
+        "device.api": "alsa",
+        "device.id": 33,
+        "media.class": "Audio/Sink",
+        "node.description": "snd_rpi_hifiberry_dacplus Analog Stereo",
+        "node.name": "alsa_output.platform-soc_sound.analog-stereo",
+        "object.id": 44,
+        "object.serial": 44
+      },
+      "params": {}
+    }
+  },
+  {
+    "id": 80,
+    "type": "PipeWire:Interface:Client",
+    "version": 3,
+    "permissions": [
+      "r",
+      "w",
+      "x",
+      "m"
+    ],
+    "info": {
+      "change-mask": [
+        "props"
+      ],
+      "props": {
+        "application.name": "Music Player Daemon",
+        "application.process.binary": "mpd",
+        "application.process.user": "player",
+        "object.id": 80
+      }
+    }
+  },
+  {
+    "id": 81,
+    "type": "PipeWire:Interface:Node",
+    "version": 3,
+    "permissions": [
+      "r",
+      "w",
+      "x",
+      "m"
+    ],
+    "info": {
+      "max-input-ports": 0,
+      "max-output-ports": 0,
+      "change-mask": [
+        "input-ports",
+        "output-ports",
+        "state",
+        "props",
+        "params"
+      ],
+      "n-input-ports": 0,
+      "n-output-ports": 2,
+      "state": "running",
+      "error": null,
+      "props": {
+        "application.name": "Music Player Daemon",
+        "application.process.binary": "mpd",
+        "client.id": 80,
+        "media.category": "Playback",
+        "media.class": "Stream/Output/Audio",
+        "media.role": "Music",
+        "media.type": "Audio",
+        "node.name": "mpd.pipewire",
+        "object.id": 81,
+        "object.serial": 2988
+      },
+      "params": {}
+    }
+  },
+  {
+    "id": 31,
+    "type": "PipeWire:Interface:Metadata",
+    "version": 3,
+    "permissions": [
+      "r",
+      "w",
+      "x",
+      "m"
+    ],
+    "props": {
+      "metadata.name": "default"
+    },
+    "metadata": [
+      {
+        "subject": 0,
+        "key": "default.audio.sink",
+        "type": "Spa:String:JSON",
+        "value": {
+          "name": "alsa_output.platform-soc_sound.analog-stereo"
+        }
+      }
+    ]
+  },
+  {
+    "id": 91,
+    "type": "PipeWire:Interface:Link",
+    "version": 3,
+    "permissions": [
+      "r",
+      "w",
+      "x",
+      "m"
+    ],
+    "info": {
+      "output-node-id": 81,
+      "output-port-id": 82,
+      "input-node-id": 44,
+      "input-port-id": 45,
+      "change-mask": [
+        "state",
+        "format",
+        "props"
+      ],
+      "state": "active",
+      "error": null,
+      "props": {
+        "link.output.node": 81,
+        "link.input.node": 44
+      }
+    }
+  }
+]

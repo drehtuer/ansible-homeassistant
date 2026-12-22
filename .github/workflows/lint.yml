@@ -1,7 +1,8 @@
 ---
 # This repository's own check: yamllint, ansible-lint and a syntax check of
-# every playbook, through `invoke lint` -- the same command a local run
-# uses. The other workflows here are managed by ansible-github.
+# every playbook through `invoke lint`, and the host agent's unit tests
+# through `invoke test` -- the same commands a local run uses. The other
+# workflows here are managed by ansible-github.
 name: lint
 
 "on":
@@ -36,3 +37,4 @@ jobs:
 
       - run: uv sync --frozen
       - run: uv run invoke lint
+      - run: uv run invoke test

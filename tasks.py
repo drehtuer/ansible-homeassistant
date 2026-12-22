@@ -66,3 +66,13 @@ def lint(c: Context) -> None:
             f"ansible-playbook --syntax-check {playbook.relative_to(ROOT)}",
             pty=True,
         )
+
+
+@task
+def test(c: Context) -> None:
+    """Run the host agent's unit tests.
+
+    Configured in pyproject.toml ([tool.pytest.ini_options]). They need
+    neither the Pi nor a broker nor D-Bus: those are replaced by fakes.
+    """
+    c.run("pytest", pty=True)
