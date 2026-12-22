@@ -1,0 +1,10 @@
+---
+# The broker's image, pinned by version and digest. Renovate updates both
+# together (.github/renovate.json5) from the `renovate:` comment; until it
+# runs for this repository, bump them by hand.
+# renovate: datasource=docker
+# yamllint disable-line rule:line-length
+mqtt_broker_image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+
+# The Compose project and the broker's state, on the USB disk.
+mqtt_broker_dir: /srv/mosquitto
