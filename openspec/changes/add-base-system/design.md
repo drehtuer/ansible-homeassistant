@@ -144,6 +144,15 @@ see the system role) so it never re-renders `50-cloud-init.yaml`.
 `allow-interfaces`, so `<hostname>.local` resolves on Wi-Fi and on the
 rescue port. IPv4 and IPv6 forwarding stay 0 (Ubuntu default; asserted).
 
+After a Wi-Fi drop avahi 0.8 sometimes reports a conflict on its own name
+and stays `<hostname>-2.local` until restarted (seen on the Pi; the trigger
+is unproven, and two forced 15 s drops did not reproduce it). A timer
+compares avahi's name with the host's every two minutes and restarts avahi
+when they differ. If another device really holds the name, avahi gives way
+again after each restart. Alternative considered: `use-ipv6=no`, to avoid
+announcing over two protocols. Rejected: a guess at the cause, and it would
+take the name away from the rescue port's IPv6 fallback.
+
 Alternative considered: switching the host to NetworkManager. Rejected:
 netplan with systemd-networkd is the image's default and enough for one
 Wi-Fi link and one link-local port. Alternative considered: dnsmasq DHCP on

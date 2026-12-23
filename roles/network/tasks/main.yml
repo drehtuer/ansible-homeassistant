@@ -23,6 +23,39 @@
     enabled: true
     state: started
 
+# After a Wi-Fi drop avahi sometimes sees a conflict on its own name,
+# renames the host to "<hostname>-2" and keeps that until it restarts. Seen
+# twice on the Pi with avahi 0.8, 0.5 s after Wi-Fi came back in the logged
+# case; not reproducible on demand. A timer puts the name back.
+- name: Install the mDNS name check
+  ansible.builtin.copy:
+    src: avahi-name-check.sh
+    dest: /usr/local/sbin/avahi-name-check
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the units of the mDNS name check
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - avahi-name-check.service
+    - avahi-name-check.timer
+  notify: Restart the mDNS name check timer
+
+- name: Enable the mDNS name check
+  ansible.builtin.systemd_service:
+    name: avahi-name-check.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  # A first dry run has not installed the unit.
+  when: not ansible_check_mode
+
 # The rescue port must never become a router into the home LAN. Docker
 # would turn IPv4 forwarding on; the docker role tells it not to.
 - name: Read the forwarding settings

@@ -1,0 +1,11 @@
+# Installed by Ansible (role: network).
+[Unit]
+Description=Check the mDNS host name regularly
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

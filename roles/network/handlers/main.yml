@@ -4,6 +4,14 @@
     name: avahi-daemon
     state: restarted
 
+- name: Restart the mDNS name check timer
+  ansible.builtin.systemd_service:
+    name: avahi-name-check.timer
+    state: restarted
+    daemon_reload: true
+  # A first dry run has not installed the unit.
+  when: not ansible_check_mode
+
 # The three below listen to "netplan changed" and run in this order. The
 # tasks flush them right after each netplan file, so the rescue port is
 # live before Wi-Fi is touched.
