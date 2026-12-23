@@ -14,12 +14,11 @@ The Pi SHALL announce itself on the home network as a UPnP/DLNA media renderer u
 - **THEN** the Pi appears under its friendly name, and a track sent to it plays on the stereo
 
 ### Requirement: OpenHome playlists
-The renderer SHALL also offer the OpenHome services, so control apps that support them can hand over a playlist that keeps playing after the phone disconnects or sleeps.
+The renderer SHALL also offer the OpenHome services, so control apps that support them can hand over a playlist. Whether an app does so is up to the app.
 
-#### Scenario: Phone goes to sleep
-- **GIVEN** an OpenHome-capable app queued several tracks on the Pi
-- **WHEN** the phone's screen turns off or the app is closed
-- **THEN** playback continues through the queue
+#### Scenario: Services offered
+- **WHEN** a control app searches the network for OpenHome services
+- **THEN** the Pi offers its playlist service
 
 ### Requirement: Renderer advertises only the renderer
 The renderer SHALL NOT offer a media server, music library or streaming-service proxies; it SHALL only render what a control point or Home Assistant sends it.

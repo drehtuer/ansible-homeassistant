@@ -17,10 +17,9 @@ The Pi SHALL offer itself to paired devices as a Bluetooth A2DP audio sink under
 ### Requirement: Audio-only profile
 The Pi SHALL NOT offer itself as a headset or hands-free device, so phones never route calls or microphone audio to it.
 
-#### Scenario: Call while connected
-- **GIVEN** a phone is connected to the Pi
-- **WHEN** a call comes in on the phone
-- **THEN** the call audio stays on the phone
+#### Scenario: Profiles offered
+- **WHEN** a phone reads the Bluetooth profiles the Pi offers
+- **THEN** they include the audio sink and no headset or hands-free profile
 
 ### Requirement: Paired devices reconnect without action on the Pi
 A device that has been paired SHALL be trusted, and SHALL be able to connect and play at any time, including after the Pi reboots, without the pairing window being open.

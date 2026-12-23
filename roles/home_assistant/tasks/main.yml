@@ -4,12 +4,13 @@
 # Layout (README.adoc, "Home Assistant"):
 #   /srv/homeassistant/compose.yaml  the Compose project
 #   /srv/homeassistant/config/       Home Assistant's /config
+#   /srv/homeassistant/media/        Home Assistant's /media
 #
-# Integrations, users and dashboards are set up in the UI and live in
-# config/ (.storage, the database, configuration.yaml). This role creates
-# that directory and never a file inside it: Home Assistant writes its own
-# configuration.yaml on the first start, and a re-run leaves all of it as
-# the UI left it.
+# Integrations, users and dashboards live in config/ (.storage, the
+# database, configuration.yaml). This role creates that directory and never
+# a file inside it: Home Assistant writes its own configuration.yaml on the
+# first start. The owner account, core settings and integrations below are
+# set up through its API; everything else is left as the UI left it.
 
 - name: Create the Home Assistant directory
   ansible.builtin.file:
@@ -24,6 +25,16 @@
 - name: Create the configuration directory
   ansible.builtin.file:
     path: "{{ home_assistant_dir }}/config"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# Local media: uploads, recordings and snapshots. Without the mount they would
+# be in the container and gone when it is recreated, e.g. by an update.
+- name: Create the media directory
+  ansible.builtin.file:
+    path: "{{ home_assistant_dir }}/media"
     state: directory
     owner: root
     group: root
@@ -62,3 +73,42 @@
   # up` would read the old one, or none on a new host; the diff above
   # already shows what changes.
   when: not (ansible_check_mode and home_assistant_compose is changed)
+
+# --- Setup --------------------------------------------------------------
+# The script runs in the container, which has the libraries it needs. The
+# settings go through stdin: arguments would show in the process list.
+- name: Set Home Assistant up
+  when:
+    - home_assistant_owner_password | string | length > 0
+    # On a new host a check run has not started the container.
+    - not (ansible_check_mode and home_assistant_compose is changed)
+  block:
+    - name: Create the owner, core settings and integrations
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - --interactive
+          - homeassistant
+          - python3
+          - -c
+          - "{{ lookup('ansible.builtin.file', 'setup.py') }}"
+        stdin: "{{ home_assistant_setup | to_json }}"
+      register: home_assistant_setup_run
+      changed_when: >-
+        (home_assistant_setup_run.stdout | from_json).changes | length > 0
+      check_mode: false
+      no_log: true
+
+    # Outside the no_log task; the script's output holds no credential.
+    - name: Report what was set up
+      vars:
+        home_assistant_setup_result: >-
+          {{ home_assistant_setup_run.stdout | from_json }}
+      ansible.builtin.assert:
+        that: home_assistant_setup_result.failed is none
+        fail_msg: "{{ home_assistant_setup_result.failed | default('', true) }}"
+        success_msg: >-
+          {{ (home_assistant_setup_result.changes
+              + home_assistant_setup_result.notes)
+             | join('; ') | default('nothing to do', true) }}

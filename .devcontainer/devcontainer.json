@@ -1,0 +1,33 @@
+// https://containers.dev/ -- see README.adoc, "Secrets".
+{
+  "name": "ansible-homeassistant",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "builder",
+  // On the host, before the container starts: prepares the two KeePass
+  // mounts below.
+  "initializeCommand": "bash ${localWorkspaceFolder}/.devcontainer/keepass-dir.sh",
+  // The same path as on the host, so .venv works on both sides.
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind,consistency=cached",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "remoteEnv": {
+    "PATH": "${containerWorkspaceFolder}/.venv/bin:${containerEnv:PATH}",
+    // Playbooks log in as the host's user, not as `builder`.
+    "ANSIBLE_REMOTE_USER": "${localEnv:USER}"
+  },
+  "postCreateCommand": "uv sync --frozen && .venv/bin/invoke collections",
+  "mounts": [
+    // Who commits, and the keys and host aliases Ansible connects with.
+    "source=${localEnv:HOME}/.gitconfig,target=/home/builder/.gitconfig,type=bind,readonly",
+    "source=${localEnv:HOME}/.ssh,target=/home/builder/.ssh,type=bind,readonly",
+    // The folder with yogsothoth.kdbx. The host side is a link made by
+    // keepass-dir.sh, so no machine-specific path is named here. A folder,
+    // not the file: saving replaces the file, which a single-file bind
+    // would not see.
+    "source=${localEnv:HOME}/.keepass-ansible-homeassistant,target=/home/builder/.keepass-ansible-homeassistant,type=bind",
+    // The database's password.
+    "source=${localEnv:HOME}/.keepass-yogsothoth,target=/home/builder/.keepass-yogsothoth,type=bind,readonly",
+    "source=uv-cache,target=/home/builder/.cache/uv,type=volume"
+  ]
+}

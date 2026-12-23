@@ -1,0 +1,48 @@
+---
+# What files/setup.py reads. A null core setting is left alone.
+home_assistant_setup:
+  check: "{{ ansible_check_mode }}"
+  owner:
+    name: "{{ home_assistant_owner_name }}"
+    username: "{{ home_assistant_owner_username }}"
+    password: "{{ home_assistant_owner_password }}"
+  core:
+    location_name: "{{ home_assistant_location_name }}"
+    language: "{{ home_assistant_language }}"
+    country: "{{ home_assistant_country }}"
+    currency: "{{ home_assistant_currency }}"
+    unit_system: "{{ home_assistant_unit_system }}"
+    time_zone: "{{ home_assistant_timezone.stdout | trim }}"
+    latitude: >-
+      {{ (home_assistant_latitude | string | length > 0)
+         | ternary(home_assistant_latitude | float, none) }}
+    longitude: >-
+      {{ (home_assistant_longitude | string | length > 0)
+         | ternary(home_assistant_longitude | float, none) }}
+    elevation: >-
+      {{ (home_assistant_elevation | string | length > 0)
+         | ternary(home_assistant_elevation | int, none) }}
+  integrations: >-
+    {{ {'mqtt': home_assistant_mqtt_answers}
+       | combine({'mcp_server': {}} if home_assistant_mcp_server | bool else {})
+       | combine({'fritzbox': home_assistant_fritzbox_answers}
+                 if home_assistant_fritzbox_password | string | length > 0
+                 else {}) }}
+  marketplace: "{{ home_assistant_marketplace }}"
+  # The adapter belongs to the audio player (role bluetooth_sink).
+  disable_bluetooth: true
+
+# The answers to each integration's setup dialog. The broker is the
+# mqtt_broker role's: loopback only, no login.
+home_assistant_mqtt_answers:
+  broker: 127.0.0.1
+  port: 1883
+  protocol: "5"
+  other_settings:
+    set_client_cert: false
+    set_ca_cert: "off"
+home_assistant_fritzbox_answers:
+  url: "{{ home_assistant_fritzbox_url }}"
+  username: "{{ home_assistant_fritzbox_username }}"
+  password: "{{ home_assistant_fritzbox_password }}"
+  verify_ssl: false

@@ -16,13 +16,13 @@ access to the FRITZ!Box and the Hue bridge.
 **Goals:**
 - Recreating either container, or rebuilding the host, never loses Home
   Assistant state that is on the disk.
-- No credentials anywhere in the repository.
+- No unencrypted credentials in the repository (`add-keepass-secrets`).
 - Leave room for the audio stack: Bluetooth, sound devices and D-Bus stay
   with the host.
 
 **Non-Goals:**
-- Configuring integrations, users or dashboards from Ansible: they live in
-  Home Assistant's `.storage` and are set up in the UI once; a backup and
+- Dashboards, automations and further integrations from Ansible: they live
+  in Home Assistant's `.storage` and are set up in the UI; a backup and
   restore change will cover rebuilds later.
 - HTTPS or remote access from outside the home network.
 - MQTT authentication or TLS: the broker never leaves loopback.
@@ -34,6 +34,7 @@ access to the FRITZ!Box and the Hue bridge.
 ```
 /srv/homeassistant/compose.yaml   (role home_assistant, templated)
 /srv/homeassistant/config/        (Home Assistant's /config, never templated)
+/srv/homeassistant/media/         (Home Assistant's /media)
 /srv/mosquitto/compose.yaml       (role mqtt_broker)
 /srv/mosquitto/config/mosquitto.conf
 /srv/mosquitto/data/              (persistence)
@@ -61,7 +62,8 @@ independently, matching the one-role-per-capability layout.
   disables that entry at first start (`README.adoc`); the role never
   writes into `config/`. Rejected: dropping `NET_RAW` (breaks DHCP
   discovery) and a custom seccomp profile (too much for a log message).
-- Volumes: `/srv/homeassistant/config:/config`, `/etc/localtime:/etc/localtime:ro`;
+- Volumes: `/srv/homeassistant/config:/config`,
+  `/srv/homeassistant/media:/media`, `/etc/localtime:/etc/localtime:ro`;
   environment `TZ` from the host's time zone.
 - `restart: unless-stopped`.
 - `configuration.yaml` is created by Home Assistant on first start. The
@@ -87,13 +89,20 @@ image is what Home Assistant documents and supports for Container installs.
 - `restart: unless-stopped`. A changed `mosquitto.conf` restarts the
   container.
 
-### Integration setup is documented, not automated
+### First-start setup through Home Assistant's API
 
-`README.adoc` gets a "Home Assistant first start" section: onboarding at
-`http://<hostname>.local:8123`, then add FRITZ!SmartHome (FRITZ!Box address
-and a FRITZ!Box user with smart-home permission, entered in the UI only),
-Philips Hue (press the bridge's link button), and MQTT (broker
-`127.0.0.1`, port 1883, no credentials).
+`files/setup.py` makes the calls the first-start pages make: owner account,
+core settings, MQTT, the MCP server, FRITZ!SmartHome when it has a password, and disabling
+Bluetooth. It runs with `docker exec` in the container, which has aiohttp, so
+the host needs no package; the settings go through stdin. It only adds what is
+missing, and logs out at the end. Philips Hue is left to the UI: someone has
+to press the bridge's button.
+
+The API's setup dialogs are not a stable interface: an update of Home
+Assistant can add a required field. The run then fails naming the field, and
+Home Assistant keeps running. Alternative considered: writing `.storage`
+files. Rejected: they are private to Home Assistant and must not be changed
+while it runs.
 
 ## Risks / Trade-offs
 

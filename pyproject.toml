@@ -32,10 +32,11 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-# The host agent's unit tests (tests/) import its package from host_agent/,
+# The unit tests (tests/). The host agent's import its package from host_agent/,
 # the directory the host_agent role deploys to /opt/pi-agent.
 testpaths = ["tests"]
-pythonpath = ["host_agent"]
+# keepass.py is in scripts/.
+pythonpath = ["host_agent", "scripts"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 # dbus-next 0.2.3 uses a typing helper Python 3.14 deprecates; the Pi
 # runs 3.14 with the same dbus-next, so this is noise, not a warning.

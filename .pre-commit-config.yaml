@@ -14,7 +14,10 @@ repos:
 
       - id: ansible-lint
         name: ansible-lint
-        entry: uv run ansible-lint
+        # Lints without the vault password, like `invoke lint`.
+        entry: >-
+          env ANSIBLE_VAULT_PASSWORD_FILE=tests/data/placeholder-vault-password
+          uv run ansible-lint
         language: system
         pass_filenames: false
         files: ^(playbooks|roles|host_vars|inventory\.yml|requirements\.yml)
