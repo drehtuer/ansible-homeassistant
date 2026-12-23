@@ -38,6 +38,14 @@ Home Assistant's configuration directory SHALL be a host directory on the USB di
 - **WHEN** the container is removed and the playbook runs again
 - **THEN** Home Assistant starts with the same users, integrations and dashboards as before
 
+### Requirement: Media persists on the host
+Home Assistant's media directory SHALL be a host directory on the USB disk.
+
+#### Scenario: Container recreated
+- **GIVEN** a file was uploaded to Home Assistant's local media
+- **WHEN** the container is recreated
+- **THEN** the file is still there
+
 ### Requirement: Playbook does not overwrite UI-managed state
 The playbook SHALL NOT create, modify or delete files that Home Assistant manages through its UI, including its `.storage` directory, its database and `configuration.yaml` after the first start.
 
@@ -45,6 +53,46 @@ The playbook SHALL NOT create, modify or delete files that Home Assistant manage
 - **GIVEN** the operator has added integrations in the UI
 - **WHEN** the playbook runs again
 - **THEN** the integrations and their settings are unchanged
+
+### Requirement: First-start setup by the playbook
+When an owner password is configured, the playbook SHALL create the owner account, apply the core settings, add the MQTT integration, add FRITZ!SmartHome if its password is configured, and disable the Bluetooth integration, all through Home Assistant's API. It SHALL add only what is missing and SHALL NOT print a credential.
+
+#### Scenario: New host
+- **GIVEN** Home Assistant has never been set up
+- **WHEN** the playbook runs
+- **THEN** the owner can log in with the configured password and MQTT is connected
+
+#### Scenario: Second run
+- **WHEN** the playbook runs again
+- **THEN** it reports `changed=0`
+
+#### Scenario: Password changed in the UI
+- **GIVEN** the owner's password no longer matches the configured one
+- **WHEN** the playbook runs
+- **THEN** it fails saying so, and changes nothing
+
+### Requirement: MCP server for AI assistants
+Unless turned off, the playbook SHALL add Home Assistant's MCP server, which SHALL refuse requests without a valid access token.
+
+#### Scenario: Assistant with a token
+- **WHEN** an MCP client connects to `/api/mcp` with an administrator's access token
+- **THEN** it can list Home Assistant's tools
+
+#### Scenario: Without a token
+- **WHEN** a request to `/api/mcp` carries no token
+- **THEN** it is refused with HTTP 401
+
+### Requirement: Marketplace integrations
+The playbook SHALL install the integrations listed in `home_assistant_marketplace` that are missing and restart Home Assistant to load them. It SHALL NOT accept the Marketplace's warning on the owner's behalf, and SHALL NOT update or remove integrations.
+
+#### Scenario: Integration missing
+- **GIVEN** the owner accepted the Marketplace's warning
+- **WHEN** the playbook runs with an integration that is not installed
+- **THEN** it is installed and Home Assistant is restarted once
+
+#### Scenario: Warning not accepted
+- **WHEN** the owner has not accepted the warning
+- **THEN** nothing is installed and the playbook says what to do
 
 ### Requirement: Least host access
 The container SHALL NOT run privileged and SHALL NOT be given access to host devices, the host's D-Bus or the Bluetooth adapter; the Bluetooth adapter belongs to the audio player.

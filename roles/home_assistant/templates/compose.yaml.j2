@@ -18,11 +18,12 @@ services:
     # the sound devices and D-Bus stay with the host and the audio player.
     # The Bluetooth integration still detects the adapter -- Linux offers
     # Bluetooth sockets in the host's network namespace -- but cannot use
-    # it without D-Bus and NET_ADMIN; it is disabled in the UI at first
+    # it without D-Bus and NET_ADMIN; the role disables it at first
     # start (README.adoc, "Home Assistant first start").
     restart: unless-stopped
     environment:
       TZ: {{ home_assistant_timezone.stdout | trim | to_json }}
     volumes:
       - {{ home_assistant_dir }}/config:/config
+      - {{ home_assistant_dir }}/media:/media
       - /etc/localtime:/etc/localtime:ro

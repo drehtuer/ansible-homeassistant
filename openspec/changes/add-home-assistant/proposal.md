@@ -20,10 +20,10 @@ without giving the container access to the host or storing SSH keys.
   changes.
 - Home Assistant does not use the Pi's Bluetooth adapter; the audio change
   owns it.
-- `README.adoc` documents the one-time steps done in the Home Assistant UI:
-  onboarding, adding the FRITZ!SmartHome, Philips Hue and MQTT
-  integrations. Ansible deploys the services; it does not configure
-  integrations, whose state lives in Home Assistant's own storage.
+- Ansible does the first-start setup through Home Assistant's API: owner
+  account, core settings, the MQTT and FRITZ!SmartHome integrations, and
+  Bluetooth disabled. `README.adoc` documents what stays in the UI: Philips
+  Hue, whose bridge needs a button press, and everything after that.
 - Requires `add-base-system` (Docker, provisioning guards).
 - Backups of the Home Assistant configuration are out of scope: a later
   change, once Home Assistant and the audio player work.

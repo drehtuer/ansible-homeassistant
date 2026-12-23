@@ -10,3 +10,41 @@ home_assistant_image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa8
 # The Compose project and Home Assistant's configuration directory, on the
 # USB disk.
 home_assistant_dir: /srv/homeassistant
+
+# --- Setup through Home Assistant's API (files/setup.py) ----------------
+# The owner account. Created on the first start; later runs log in with it.
+# Without a password the setup is left to the UI. Keep the password vaulted:
+# `invoke set-secret --name home_assistant_owner_password --generate`.
+home_assistant_owner_name: Home
+home_assistant_owner_username: home
+home_assistant_owner_password: ""
+
+# Core settings, as Home Assistant's API spells them. The time zone is the
+# host's.
+home_assistant_location_name: Home
+home_assistant_language: en
+home_assistant_country: DE
+home_assistant_currency: EUR
+home_assistant_unit_system: metric
+
+# Where the home is, for sunrise, weather and zones. Private: keep it
+# vaulted. Empty: left as it is.
+home_assistant_latitude: ""
+home_assistant_longitude: ""
+home_assistant_elevation: ""
+
+# The MCP server at /api/mcp, for AI assistants. Added with Home Assistant's
+# own defaults: every tool set, administrator accounts only. false: not
+# added; one that is there stays.
+home_assistant_mcp_server: true
+
+# Integrations from Home Assistant's Marketplace, as "<owner>/<repository>".
+# Third-party code with full access to Home Assistant. Installed if missing,
+# then Home Assistant restarts; updates are made in the UI.
+home_assistant_marketplace: []
+
+# AVM FRITZ!SmartHome: a FRITZ!Box user with the "Smart Home" permission.
+# Without a password the integration is left to the UI.
+home_assistant_fritzbox_url: http://fritz.box
+home_assistant_fritzbox_username: ""
+home_assistant_fritzbox_password: ""

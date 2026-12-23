@@ -47,8 +47,12 @@ Plans and requirements live in `openspec/`.
 | The host agent, a Python program deployed by the `host_agent` role; see
 <<host-agent>>.
 
+| `scripts/`, `.devcontainer/`
+| KeePass and the vault password, and the container with `keepassxc-cli`; see
+<<secrets>>.
+
 | `tests/`
-| The host agent's unit tests.
+| The unit tests of the host agent and of `scripts/keepass.py`.
 
 | `vendor/ansible-workstation/`
 | Git submodule. Its `base`, `shell`, `chezmoi` and `docker` roles are used
@@ -108,6 +112,9 @@ in Imager.
 
 `prek install` sets up the same linters as a Git pre-commit hook.
 
+Playbooks also need the vault password, which Ansible reads from KeePass
+itself; see <<secrets>>. Linting and the tests need no secret.
+
 === Updating ansible-workstation
 
 The submodule stays at its pinned commit until it is moved here. Renovate
@@ -144,6 +151,84 @@ docker buildx imagetools inspect ghcr.io/home-assistant/home-assistant:<version>
 
 and replace version and digest in the role's `defaults/main.yml`. Keep the
 `# renovate:` comment above the variable: it is how Renovate finds it.
+
+[#secrets]
+== Secrets
+
+Private values are in this repository only encrypted with Ansible Vault.
+The vault password and a readable copy of every secret are in a KeePass
+database, `yogsothoth.kdbx`, outside the repository. It is read and written
+with `keepassxc-cli` only: a Python library (pykeepass) produced databases
+that KeePass on Windows could not open.
+
+The tools are in the Dev Container (`.devcontainer/`), which is the shared
+`ansible` build container plus `keepassxc-cli`. Once per machine:
+
+. Put the database's password in `~/.keepass-yogsothoth`, readable by you
+only (`chmod 600`).
+. Name the folder with the database, and start the container:
++
+[source,bash]
+----
+export KEEPASS_HOMEASSISTANT_DIR=<folder>
+devcontainer up --workspace-folder .
+----
++
+Before the container starts, `.devcontainer/keepass-dir.sh` links
+`~/.keepass-ansible-homeassistant` to that folder, and the link is what gets
+mounted. The link stays, so the variable is needed only once.
+
+Then run the tasks in the container, in VS Code's terminal or from the host:
+
+[source,bash]
+----
+devcontainer exec --workspace-folder . invoke run-playbook --playbook=playbooks/home_assistant.yml
+----
+
+They also work on the host itself if `keepassxc-cli` is installed there.
+Ansible gets the vault password from `scripts/vault-password.sh`, which asks
+KeePass each time; no copy lies in the working tree.
+
+[cols="2,3",options="header"]
+|===
+| Command | Purpose
+
+| `invoke set-secret --name <variable>`
+| Asks for a value, writes it vaulted into `host_vars/yogsothoth.yml` (or
+`--file`) and mirrors it into KeePass. `--generate` makes up a password.
+
+| `invoke keepass-sync`
+| Mirrors every vaulted value and file into KeePass, for changes made by hand
+with `ansible-vault`. `--check` only compares. Entries that are no longer in
+the repository are listed, never deleted.
+
+| `invoke keepass-init`
+| Creates the database with a new vault password. Done once for this
+repository; it refuses to touch an existing database.
+|===
+
+The groups in KeePass follow the repository's paths:
+
+[cols="2,3",options="header"]
+|===
+| Entry | Content
+
+| `encryption/ansible-vault`
+| The vault password.
+
+| `<file>/<variable>`
+| An inline `!vault` value, e.g.
+`host_vars/yogsothoth.yml/home_assistant_owner_password`. Nested variables
+are joined with dots.
+
+| `<directory>/<file>`
+| A file encrypted whole with `ansible-vault encrypt`; the decrypted content
+is attached under the file's name.
+|===
+
+Every change is made on a copy, read back, and only then put in place. If
+KeePass is open on Windows meanwhile, let it reload the file before saving
+there.
 
 [#first-boot]
 == First boot
@@ -299,6 +384,11 @@ the noise of USB3.
 | `docker_log_max_file`
 | `3`
 | Number of log files kept per container.
+
+| `home_assistant_*`
+| see the role
+| Owner account, core settings and FRITZ!Box access; see
+<<home-assistant-first-start>> and `roles/home_assistant/defaults/main.yml`.
 
 | `mqtt_broker_image`
 | `eclipse-mosquitto:<version>@sha256:<digest>`
@@ -483,9 +573,10 @@ its UI on port 8123 of the Pi's own addresses.
 Its configuration directory is `/srv/homeassistant/config` on the USB
 disk: users, integrations, dashboards, history and `configuration.yaml`.
 The playbook creates the directory and never writes a file in it, so a
-re-run or a recreated container keeps everything set up in the UI.
+re-run or a recreated container keeps everything set up in the UI. Local
+media (`/media` in Home Assistant) is in `/srv/homeassistant/media`.
 `sudo docker compose down` in `/srv/homeassistant` removes the container
-and keeps the configuration. Backups of it are not set up yet.
+and keeps both directories. Backups of them are not set up yet.
 
 The container is not privileged and gets no devices and no access to the
 host's D-Bus: the Bluetooth adapter and the sound devices belong to the
@@ -494,31 +585,71 @@ audio player.
 [#home-assistant-first-start]
 === Home Assistant first start
 
-Integrations are set up once in the UI, not by Ansible: their settings and
-credentials stay in Home Assistant's own storage.
+`home_assistant.yml` sets Home Assistant up through its own API, the way its
+first-start pages do. On every run it adds what is missing, puts the core
+settings back to the configured ones, and leaves everything else as the UI
+left it:
 
-. *Onboarding.* Open `http://yogsothoth.local:8123` from a device on the
-home network (the first start takes a few minutes), create the owner
-account and set the home's location.
-. *FRITZ!SmartHome.* The FRITZ!Box is offered as a discovered device under
-_Settings → Devices & services_; otherwise add the integration
-_AVM FRITZ!SmartHome_ with the host `fritz.box`. It asks for a FRITZ!Box
-user with the _Smart Home_ permission (created under _System →
-FRITZ!Box Users_ in the FRITZ!Box); its password is entered here only.
-. *Philips Hue.* The bridge is offered as a discovered device; otherwise
-add the integration _Philips Hue_. Press the link button on the bridge
-when asked.
-. *MQTT.* Add the integration _MQTT_ with broker `127.0.0.1`, port `1883`,
-and no user name or password (<<mqtt-broker>>).
+* the owner account (`home_assistant_owner_username`), whose password is
+vaulted and in KeePass (<<secrets>>);
+* the core settings: name, language, country, currency, units, the host's
+time zone, and the location if it is set;
+* the _MQTT_ integration, with the broker at `127.0.0.1:1883`
+(<<mqtt-broker>>);
+* _Model Context Protocol_, the MCP server for AI assistants (<<mcp-server>>);
+* _AVM FRITZ!SmartHome_, once it has a password (below);
+* _Bluetooth_, which Home Assistant adds on its own for `hci0`, is disabled.
+It cannot use the adapter without D-Bus and `NET_ADMIN`, and would log
+`Failed to force stop scanner` every few seconds. The adapter belongs to the
+audio player (<<bluetooth-sink>>).
 
-. *Bluetooth.* Under _Settings → Devices & services_, open the
-_Bluetooth_ integration, which Home Assistant set up on its own for the
-adapter `hci0`, and choose _⋮ → Disable_. It finds the adapter because the
-container shares the host's network, and Linux offers Bluetooth sockets
-there; but without D-Bus, and without the `NET_ADMIN` capability, it
-cannot use or claim it. Left enabled, it logs `Failed to force stop
-scanner` every few seconds. A disabled entry is not discovered again. The
-adapter belongs to the audio player (<<bluetooth-sink>>).
+Usage analytics stay off. Without `home_assistant_owner_password` all of
+this is skipped and left to the UI at `http://yogsothoth.local:8123`.
+
+The playbook logs in as the owner on each run. If you change the password in
+the UI, store the new one with
+`invoke set-secret --name home_assistant_owner_password`. An owner account
+with two-factor authentication cannot be used by the playbook.
+
+Private settings to add once, each asked for and stored vaulted:
+
+[source,bash]
+----
+invoke set-secret --name home_assistant_latitude
+invoke set-secret --name home_assistant_longitude
+invoke set-secret --name home_assistant_elevation
+invoke set-secret --name home_assistant_fritzbox_username
+invoke set-secret --name home_assistant_fritzbox_password
+----
+
+The FRITZ!Box user needs the _Smart Home_ permission; create it under
+_System → FRITZ!Box Users_ in the FRITZ!Box. Changing its password later is
+done in the UI: the playbook adds integrations, it does not alter them.
+
+*Philips Hue* stays a step by hand, because someone has to press the button
+on the bridge. The bridge is offered as a discovered device under _Settings →
+Devices & services_; otherwise add the integration _Philips Hue_.
+
+[#marketplace]
+*Marketplace.* `home_assistant_marketplace` lists third-party integrations to
+install, as `<owner>/<repository>`; here `greghesp/ha-bambulab` for Bambu Lab
+printers. Such code has full access to Home Assistant. On a new host, open the
+Marketplace once in Home Assistant, accept its warning and run the playbook
+again; it does not accept the warning for you. It installs what is missing and
+restarts Home Assistant; updates are made in the UI, and removing an entry
+from the list does not uninstall it. A printer is then added under _Settings →
+Devices & services → Add integration → Bambu Lab_.
+
+[#mcp-server]
+*MCP server.* AI assistants reach Home Assistant at
+`http://yogsothoth.local:8123/api/mcp` (streamable HTTP) with an access
+token of an administrator account: in Home Assistant, open your profile →
+_Security → Long-lived access tokens_. With Home Assistant's defaults every
+tool set is offered, including the one that reaches everything an
+administrator can. To limit it to devices exposed to voice assistants, or to
+reading, choose _Configure_ on the integration; the playbook does not change
+that back. The connection is unencrypted HTTP, for the home network only.
+`home_assistant_mcp_server: false` leaves the integration out.
 
 The Pi 4 has 2 GB of RAM. If memory gets tight, keep less history: lower
 `purge_keep_days` under `recorder:` in

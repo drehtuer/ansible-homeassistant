@@ -29,7 +29,7 @@
 
 ## 4. Network
 
-- [ ] 4.1 Install and enable `avahi-daemon`; verify `<hostname>.local` resolves from a LAN device
+- [x] 4.1 Install and enable `avahi-daemon`; verify `<hostname>.local` resolves from a LAN device
 - [ ] 4.2 Write `/etc/netplan/60-rescue.yaml` (eth0 link-local IPv4/IPv6 only, no DHCP, optional), validate with `netplan generate`, apply; verify `netplan get network.ethernets.eth0` shows DHCP off and a laptop on a direct cable reaches `ssh <user>@<hostname>.local`
 - [x] 4.3 Assert IPv4 and IPv6 forwarding are disabled; verify the assertion fails when `net.ipv4.ip_forward` is 1 and passes otherwise
 - [x] 4.4 Read the access points from `/etc/netplan/50-cloud-init.yaml` under `no_log`, write them complete to `/etc/netplan/61-wifi-band.yaml` with `band: 5GHz` added (`network_wifi_band`; netplan replaces, not merges, an access point defined twice), validate and apply after the rescue port tasks; verify a `-v` run shows no passphrase and `iw dev wlan0 link` reports a 5 GHz frequency
