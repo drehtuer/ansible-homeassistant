@@ -1,0 +1,13 @@
+# Installed by Ansible (role: network).
+[Unit]
+Description=Restore the mDNS host name after a conflict
+After=avahi-daemon.service
+
+[Service]
+Type=oneshot
+# A stopped avahi is left stopped. Not Requisite= or Requires=: those would
+# stop this unit, too, when it restarts avahi.
+ExecCondition=/usr/bin/systemctl --quiet is-active avahi-daemon.service
+ExecStart=/usr/local/sbin/avahi-name-check
+# Keeps "Starting"/"Finished" of every run out of the journal.
+LogLevelMax=notice

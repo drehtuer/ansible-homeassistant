@@ -224,7 +224,10 @@ keeps the systemd journal on disk.
 
 | `network.yml`
 | The rescue port, Wi-Fi restricted to one band, Wi-Fi power saving off,
-and mDNS (`avahi-daemon`) on every interface; see <<rescue-port>>.
+and mDNS (`avahi-daemon`) on every interface; see <<rescue-port>>. A timer
+(`avahi-name-check.timer`) checks every two minutes that avahi still
+announces the host name and restarts it if not: after a Wi-Fi drop it can
+rename the host to `yogsothoth-2.local`.
 
 | `docker.yml`
 | Docker and Compose from the Ubuntu archive (ansible-workstation's

@@ -57,3 +57,8 @@ SSH SHALL accept connections on the Wi-Fi and Ethernet interfaces, and the host 
 #### Scenario: Name resolution on Wi-Fi
 - **WHEN** a device on the home LAN resolves `<hostname>.local`
 - **THEN** it gets the Pi's Wi-Fi address and can open an SSH session
+
+#### Scenario: Name lost to a conflict
+- **GIVEN** avahi renamed the host to `<hostname>-2.local` and no other device holds `<hostname>.local`
+- **WHEN** a few minutes have passed
+- **THEN** the host is announced as `<hostname>.local` again
