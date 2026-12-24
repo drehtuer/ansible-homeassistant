@@ -1,0 +1,37 @@
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,json5,jsonc,yml,yaml,toml,js,mjs,ts,svelte,css,html,hbs,adoc,md}]
+indent_size = 2
+
+# Two trailing spaces are a line break in Markdown.
+[*.md]
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab
+
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+
+[*.py]
+max_line_length = 100
+
+[*.{kt,kts}]
+# detekt's MaxLineLength default: the two tools have to agree on it.
+max_line_length = 120
+ktlint_code_style = android_studio
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+# Composables are PascalCase: they read as a UI element, not a verb.
+ktlint_function_naming_ignore_when_annotated_with = Composable
