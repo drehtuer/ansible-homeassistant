@@ -113,9 +113,7 @@ def entities(topics: Topics) -> list[Entity]:
             "Paired devices",
             {
                 "value_template": "{{ value_json.paired | length }}",
-                "json_attributes_template": (
-                    "{{ {'devices': value_json.paired} | tojson }}"
-                ),
+                "json_attributes_template": ("{{ {'devices': value_json.paired} | tojson }}"),
                 "state_class": "measurement",
                 "icon": "mdi:cellphone-link",
             },
@@ -126,12 +124,9 @@ def entities(topics: Topics) -> list[Entity]:
             "Connected device",
             {
                 "value_template": (
-                    "{{ value_json.connected | map(attribute='name')"
-                    " | join(', ') or 'none' }}"
+                    "{{ value_json.connected | map(attribute='name') | join(', ') or 'none' }}"
                 ),
-                "json_attributes_template": (
-                    "{{ {'devices': value_json.connected} | tojson }}"
-                ),
+                "json_attributes_template": ("{{ {'devices': value_json.connected} | tojson }}"),
                 "icon": "mdi:bluetooth",
             },
         ),
@@ -224,9 +219,7 @@ def entities(topics: Topics) -> list[Entity]:
                 "state_topic": topics.state_errors,
                 "value_template": "{{ value_json.count }}",
                 "json_attributes_topic": topics.state_errors,
-                "json_attributes_template": (
-                    "{{ {'recent': value_json.recent} | tojson }}"
-                ),
+                "json_attributes_template": ("{{ {'recent': value_json.recent} | tojson }}"),
                 # Counts since the agent started; a restart is a reset.
                 "state_class": "total_increasing",
                 "entity_category": "diagnostic",
@@ -248,9 +241,7 @@ def device_block(hostname: str, model: str) -> dict[str, Any]:
     }
 
 
-def messages(
-    topics: Topics, hostname: str, model: str
-) -> Iterator[tuple[str, str]]:
+def messages(topics: Topics, hostname: str, model: str) -> Iterator[tuple[str, str]]:
     """``(topic, payload)`` of every discovery message, payload as JSON."""
     node = node_id(hostname)
     device = device_block(hostname, model)

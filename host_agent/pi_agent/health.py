@@ -191,9 +191,7 @@ class HealthReader:
     meminfo: Path = Path("/proc/meminfo")
     stat: Path = Path("/proc/stat")
     wireless: Path = Path("/proc/net/wireless")
-    throttled_sysfs: Path = Path(
-        "/sys/devices/platform/soc/soc:firmware/get_throttled"
-    )
+    throttled_sysfs: Path = Path("/sys/devices/platform/soc/soc:firmware/get_throttled")
     vcgencmd: Sequence[str] = ("vcgencmd", "get_throttled")
     iw: Sequence[str] = ("iw", "dev", "{interface}", "link")
     statvfs: Callable[[str], os.statvfs_result] = os.statvfs

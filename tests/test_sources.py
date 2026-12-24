@@ -15,9 +15,7 @@ from pi_agent.sources import MpdReader, read_pw_dump
 
 def printer(tmp_path: Path, text: str, rc: int = 0) -> list[str]:
     script = tmp_path / "pw-dump"
-    script.write_text(
-        f"import sys\nsys.stdout.write({text!r})\nsys.exit({rc})\n"
-    )
+    script.write_text(f"import sys\nsys.stdout.write({text!r})\nsys.exit({rc})\n")
     return [sys.executable, str(script)]
 
 
@@ -101,7 +99,5 @@ def test_mpd_reader_reconnects_after_a_failure() -> None:
 
 
 def test_mpd_not_running() -> None:
-    reader = MpdReader(
-        "127.0.0.1", 6600, client_factory=lambda: FakeMpd(fail_connect=True)
-    )
+    reader = MpdReader("127.0.0.1", 6600, client_factory=lambda: FakeMpd(fail_connect=True))
     assert asyncio.run(reader.read()) is None

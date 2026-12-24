@@ -51,9 +51,7 @@ class Harness:
         return dict(self.health)
 
     def build(self) -> Agent:
-        config = Config(
-            hostname="pi", status_interval=0.02, health_interval=0.02
-        )
+        config = Config(hostname="pi", status_interval=0.02, health_interval=0.02)
         self.agent = Agent(
             config,
             loop=asyncio.get_running_loop(),
@@ -72,9 +70,7 @@ class Harness:
         return None if payload is None else json.loads(payload)
 
 
-def scenario(
-    clock: FakeClock, body: Callable[[Harness, Agent], Awaitable[None]]
-) -> Harness:
+def scenario(clock: FakeClock, body: Callable[[Harness, Agent], Awaitable[None]]) -> Harness:
     """Run the agent, let ``body`` drive it, then stop it."""
     harness = Harness(clock)
 
@@ -226,9 +222,7 @@ def test_bluez_appeared_registers_even_if_the_adapter_is_not_ready(
         h.bluez.calls.clear()
         agent.on_bluez_event(Event.APPEARED)
         await settle()
-        adapter_calls = [
-            n for n in h.bluez.names() if n != "managed_objects"
-        ]
+        adapter_calls = [n for n in h.bluez.names() if n != "managed_objects"]
         assert adapter_calls == ["hide", "register_agent", "hide"]
 
     with caplog.at_level("WARNING", logger="pi_agent.agent"):
@@ -276,9 +270,7 @@ def test_own_hide_while_extending_keeps_the_window(clock: FakeClock) -> None:
 def test_device_paired_in_the_window_is_trusted(clock: FakeClock) -> None:
     async def body(h: Harness, agent: Agent) -> None:
         phone = h.bluez.add_device("AA:BB:CC:DD:EE:01", "Pixel 8")
-        stranger = h.bluez.add_device(
-            "AA:BB:CC:DD:EE:02", "Other", Paired=True
-        )
+        stranger = h.bluez.add_device("AA:BB:CC:DD:EE:02", "Other", Paired=True)
         agent.window.open()
         assert agent.gate.allow_pairing(phone)
         objects = h.bluez.objects
@@ -299,9 +291,7 @@ def test_device_paired_in_the_window_is_trusted(clock: FakeClock) -> None:
 
 def test_audio_state_uses_the_bluetooth_names(clock: FakeClock) -> None:
     async def body(h: Harness, agent: Agent) -> None:
-        h.bluez.add_device(
-            "AA:BB:CC:DD:EE:01", "Pixel 8", Paired=True, Connected=True
-        )
+        h.bluez.add_device("AA:BB:CC:DD:EE:01", "Pixel 8", Paired=True, Connected=True)
         h.streams = [
             Stream(
                 71,
@@ -352,9 +342,7 @@ def test_journal_errors_are_coalesced(clock: FakeClock) -> None:
     async def body(h: Harness, agent: Agent) -> None:
         before = h.mqtt.topics().count(ERRORS)
         for i in range(3):
-            agent.on_journal_entry(
-                {"MESSAGE": f"e{i}", "_SYSTEMD_UNIT": "x.service"}
-            )
+            agent.on_journal_entry({"MESSAGE": f"e{i}", "_SYSTEMD_UNIT": "x.service"})
         await asyncio.sleep(0.05)
         assert h.mqtt.topics().count(ERRORS) == before + 1
         doc = h.json(ERRORS)
@@ -371,9 +359,7 @@ def test_stop_hides_an_open_window(clock: FakeClock) -> None:
         h.bluez.calls.clear()
 
     harness = scenario(clock, body)
-    adapter_calls = [
-        n for n in harness.bluez.names() if n != "managed_objects"
-    ]
+    adapter_calls = [n for n in harness.bluez.names() if n != "managed_objects"]
     assert adapter_calls == ["hide"]
     assert harness.mqtt.last(PAIRING) == "OFF"
 
@@ -397,11 +383,7 @@ def test_bluez_absent_is_a_warning_not_an_error(
 
     with caplog.at_level("WARNING", logger="pi_agent.agent"):
         scenario(clock, body)
-    levels = {
-        r.levelname
-        for r in caplog.records
-        if r.getMessage().startswith("BlueZ call failed")
-    }
+    levels = {r.levelname for r in caplog.records if r.getMessage().startswith("BlueZ call failed")}
     assert levels == {"WARNING", "ERROR"}
     absent = [r for r in caplog.records if "ServiceUnknown" in r.getMessage()]
     assert absent and all(r.levelname == "WARNING" for r in absent)

@@ -1,23 +1,83 @@
 ---
-# Run with prek (https://prek.j178.dev) or pre-commit; the config is valid
-# for both. The linters run from the project's .venv, so the hooks use the
-# versions locked in uv.lock -- the same ones `invoke lint` and CI use.
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
+#
+# Hooks run by prek (https://prek.j178.dev). `repo: builtin` hooks are prek's
+# own: nothing to download or pin. `prek install` sets up the git hook,
+# `prek run --all-files` checks everything.
+exclude: "^vendor/"
 repos:
+  - repo: builtin
+    hooks:
+      # Whitespace and line endings.
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: "^roles/[^/]+/files/.+\\.asc$"
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+
+      # Files that break checkouts, merges or Windows clones.
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-symlinks
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
+      # Secrets and scripts.
+      - id: detect-private-key
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+        exclude: "^roles/network/files/avahi-name-check\\.sh$"
+
+      # Syntax of data files.
+      - id: check-yaml
+      - id: check-json
+        exclude: ^\.(devcontainer|vscode)/.*\.json$
+      - id: check-jsonc
+        files: ^\.(devcontainer|vscode)/.*\.json$
+        types: [json]  # prek tags these files json, not jsonc
+        args: [--allow-trailing-commas]
+      - id: check-json5
+      - id: check-toml
+      - id: check-xml
+
+      # Changes go through a pull request. CI skips this one: it also runs on
+      # pushes to main, where it would always fail.
+      - id: no-commit-to-branch
+
+  # GitHub Actions workflows: actionlint checks syntax, expressions and the
+  # shell in `run:` blocks, zizmor checks security.
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+
+  # Python, configured in ruff.toml.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  # --- This repository only ---
   - repo: local
     hooks:
-      - id: yamllint
-        name: yamllint
-        entry: uv run yamllint --strict
-        language: system
-        types: [yaml]
-        exclude: ^(vendor|openspec)/
-
-      - id: ansible-lint
-        name: ansible-lint
-        # Lints without the vault password, like `invoke lint`.
-        entry: >-
-          env ANSIBLE_VAULT_PASSWORD_FILE=tests/data/placeholder-vault-password
-          uv run ansible-lint
-        language: system
-        pass_filenames: false
-        files: ^(playbooks|roles|host_vars|inventory\.yml|requirements\.yml)
+    - id: yamllint
+      name: yamllint
+      entry: uv run yamllint --strict
+      language: system
+      types:
+      - yaml
+      exclude: ^(vendor|openspec)/
+    - id: ansible-lint
+      name: ansible-lint
+      entry: env ANSIBLE_VAULT_PASSWORD_FILE=tests/data/placeholder-vault-password uv run ansible-lint
+      language: system
+      pass_filenames: false
+      files: ^(playbooks|roles|host_vars|inventory\.yml|requirements\.yml)

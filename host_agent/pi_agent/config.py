@@ -93,15 +93,11 @@ def _checked(section: str, key: str, value: Any, expected: type) -> Any:
     else:
         ok = isinstance(value, expected)
     if not ok:
-        raise ConfigError(
-            f"[{section}] {key}: expected {expected.__name__}, got {value!r}"
-        )
+        raise ConfigError(f"[{section}] {key}: expected {expected.__name__}, got {value!r}")
     return value
 
 
-def parse_config(
-    data: Mapping[str, Any], hostname: str | None = None
-) -> Config:
+def parse_config(data: Mapping[str, Any], hostname: str | None = None) -> Config:
     """Build a Config from parsed TOML.
 
     ``hostname`` is the fallback for ``[device] name``; it defaults to the

@@ -20,16 +20,11 @@ MODEL = "Raspberry Pi 4 Model B Rev 1.5"
 
 
 def payloads() -> dict[str, dict[str, Any]]:
-    return {
-        topic: json.loads(payload)
-        for topic, payload in messages(TOPICS, "yogsothoth", MODEL)
-    }
+    return {topic: json.loads(payload) for topic, payload in messages(TOPICS, "yogsothoth", MODEL)}
 
 
 def by_object(object_id: str) -> dict[str, Any]:
-    (payload,) = [
-        p for t, p in payloads().items() if t.split("/")[3] == object_id
-    ]
+    (payload,) = [p for t, p in payloads().items() if t.split("/")[3] == object_id]
     return payload
 
 
@@ -62,9 +57,7 @@ def test_topics_and_unique_ids() -> None:
 
 def test_every_entity_is_one_device_with_availability() -> None:
     for payload in payloads().values():
-        assert (
-            payload["availability_topic"] == "pi-agent/yogsothoth/availability"
-        )
+        assert payload["availability_topic"] == "pi-agent/yogsothoth/availability"
         assert payload["payload_available"] == "online"
         assert payload["payload_not_available"] == "offline"
         assert payload["device"] == {
@@ -83,9 +76,7 @@ def test_every_non_button_has_a_state_topic() -> None:
         if "/button/" in topic:
             assert "state_topic" not in payload
         else:
-            assert payload["state_topic"].startswith(
-                "pi-agent/yogsothoth/state/"
-            )
+            assert payload["state_topic"].startswith("pi-agent/yogsothoth/state/")
 
 
 def test_pairing_button_and_sensor() -> None:
@@ -157,9 +148,7 @@ def test_bluetooth_templates() -> None:
 def test_audio_templates() -> None:
     source = by_object("audio_source")
     now_playing = by_object("now_playing")
-    playing = roundtrip(
-        AudioState(source="mpd", title="Song", artist="Band").as_json()
-    )
+    playing = roundtrip(AudioState(source="mpd", title="Song", artist="Band").as_json())
     assert render(source["value_template"], playing) == "mpd"
     assert render(now_playing["value_template"], playing) == "Band - Song"
     idle = roundtrip(AudioState().as_json())
@@ -201,11 +190,7 @@ def test_health_templates_match_the_document_keys() -> None:
             "uptime": 3600,
         }
     )
-    health = [
-        p
-        for p in payloads().values()
-        if p.get("state_topic", "").endswith("/state/health")
-    ]
+    health = [p for p in payloads().values() if p.get("state_topic", "").endswith("/state/health")]
     assert len(health) == 9
     for payload in health:
         assert render(payload["value_template"], doc) not in ("", "None")

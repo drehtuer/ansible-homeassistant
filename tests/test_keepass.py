@@ -2,11 +2,10 @@
 
 import subprocess
 
+import keepass
 import pytest
 import yaml
 from ansible.parsing.vault import VaultLib, VaultSecret
-
-import keepass
 
 
 @pytest.fixture

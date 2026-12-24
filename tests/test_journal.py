@@ -70,9 +70,7 @@ def test_kernel_message() -> None:
 
 
 def test_scope_without_identifier_and_nothing_at_all() -> None:
-    assert entry_from_fields({"_SYSTEMD_UNIT": "session-1.scope"}).unit == (
-        "session-1.scope"
-    )
+    assert entry_from_fields({"_SYSTEMD_UNIT": "session-1.scope"}).unit == ("session-1.scope")
     assert entry_from_fields({}).unit == "unknown"
 
 
@@ -91,14 +89,10 @@ def test_timestamps() -> None:
     assert entry_from_fields({"__REALTIME_TIMESTAMP": naive}).time == expected
     # Another zone is converted to UTC.
     cet = datetime(2026, 12, 22, 7, 30, 5, tzinfo=timezone(timedelta(hours=1)))
-    assert entry_from_fields({"__REALTIME_TIMESTAMP": cet}).time == (
-        "2026-12-22T06:30:05+00:00"
-    )
+    assert entry_from_fields({"__REALTIME_TIMESTAMP": cet}).time == ("2026-12-22T06:30:05+00:00")
     # Raw microseconds.
     micros = int(WHEN.timestamp() * 1_000_000)
-    assert entry_from_fields({"__REALTIME_TIMESTAMP": micros}).time == (
-        "2026-12-22T06:30:05+00:00"
-    )
+    assert entry_from_fields({"__REALTIME_TIMESTAMP": micros}).time == ("2026-12-22T06:30:05+00:00")
 
 
 def test_error_log_counts_and_keeps_the_newest() -> None:
@@ -161,9 +155,7 @@ def test_watcher_follows_only_new_error_entries(monkeypatch) -> None:
     from pi_agent.journal import JournalWatcher
 
     reader = FakeReader()
-    journal = types.SimpleNamespace(
-        Reader=lambda: reader, LOG_ERR=3, NOP=0, APPEND=1, INVALIDATE=2
-    )
+    journal = types.SimpleNamespace(Reader=lambda: reader, LOG_ERR=3, NOP=0, APPEND=1, INVALIDATE=2)
     package = types.ModuleType("systemd")
     package.journal = journal  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "systemd", package)

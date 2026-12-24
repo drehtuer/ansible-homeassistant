@@ -75,9 +75,7 @@ def test_unpaired_devices_are_kept_for_trust_decisions() -> None:
 
 def test_tracks_by_address() -> None:
     state = parse_objects(OBJECTS, ADAPTER)
-    assert state.tracks == {
-        "AA:BB:CC:DD:EE:01": Track("playing", "Song", "Band", "LP")
-    }
+    assert state.tracks == {"AA:BB:CC:DD:EE:01": Track("playing", "Song", "Band", "LP")}
 
 
 def test_name_of() -> None:

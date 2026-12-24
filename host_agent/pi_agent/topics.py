@@ -54,6 +54,4 @@ class Topics:
 
     def discovery(self, component: str, node_id: str, object_id: str) -> str:
         """Where Home Assistant expects one entity's discovery config."""
-        return (
-            f"{self.discovery_prefix}/{component}/{node_id}/{object_id}/config"
-        )
+        return f"{self.discovery_prefix}/{component}/{node_id}/{object_id}/config"

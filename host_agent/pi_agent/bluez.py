@@ -42,10 +42,8 @@ ALREADY_EXISTS = "org.bluez.Error.AlreadyExists"
 # whichever process owns it, so the rules survive a bluetoothd restart.
 MATCH_RULES = (
     f"type='signal',sender='{BLUEZ}',interface='{OBJECT_MANAGER}'",
-    f"type='signal',sender='{BLUEZ}',interface='{PROPERTIES}',"
-    "member='PropertiesChanged'",
-    f"type='signal',sender='{DBUS}',interface='{DBUS}',"
-    f"member='NameOwnerChanged',arg0='{BLUEZ}'",
+    f"type='signal',sender='{BLUEZ}',interface='{PROPERTIES}',member='PropertiesChanged'",
+    f"type='signal',sender='{DBUS}',interface='{DBUS}',member='NameOwnerChanged',arg0='{BLUEZ}'",
 )
 
 
@@ -68,9 +66,7 @@ class PairingAgent(ServiceInterface):
     connects to a profile. Raising org.bluez.Error.Rejected refuses.
     """
 
-    def __init__(
-        self, gate: PairingGate, is_paired: Callable[[str], bool]
-    ) -> None:
+    def __init__(self, gate: PairingGate, is_paired: Callable[[str], bool]) -> None:
         super().__init__(AGENT)
         self._gate = gate
         self._is_paired = is_paired
@@ -150,19 +146,14 @@ def classify(message: Message, adapter_path: str) -> Event | None:
                 return Event.GONE
             return Event.CHANGED
         return None
-    if (
-        message.interface == PROPERTIES
-        and message.member == "PropertiesChanged"
-    ):
+    if message.interface == PROPERTIES and message.member == "PropertiesChanged":
         interface, changed = body[0], unwrap(body[1])
         if interface == ADAPTER and message.path == adapter_path:
             # Powered on (after bluetoothd started, AutoEnable): only now
             # can the adapter be hidden, so the start-up work runs again.
             if changed.get("Powered") is True:
                 return Event.APPEARED
-            closed = changed.get("Discoverable") is False or (
-                changed.get("Pairable") is False
-            )
+            closed = changed.get("Discoverable") is False or (changed.get("Pairable") is False)
             return Event.ADAPTER_CLOSED if closed else None
         if interface in (DEVICE, PLAYER, TRANSPORT):
             return Event.CHANGED
@@ -202,9 +193,7 @@ class Bluez:
             raise DBusError(reply.error_name, str(text), reply=reply)
         return reply
 
-    async def _set(
-        self, path: str, interface: str, name: str, signature: str, value: Any
-    ) -> None:
+    async def _set(self, path: str, interface: str, name: str, signature: str, value: Any) -> None:
         await self._call(
             path,
             PROPERTIES,
@@ -265,12 +254,8 @@ class Bluez:
         it already has, so an extended window hides the adapter first
         (``restart``).
         """
-        await self._set(
-            self.adapter_path, ADAPTER, "PairableTimeout", "u", seconds
-        )
-        await self._set(
-            self.adapter_path, ADAPTER, "DiscoverableTimeout", "u", seconds
-        )
+        await self._set(self.adapter_path, ADAPTER, "PairableTimeout", "u", seconds)
+        await self._set(self.adapter_path, ADAPTER, "DiscoverableTimeout", "u", seconds)
         if restart:
             await self.hide()
         await self._set(self.adapter_path, ADAPTER, "Pairable", "b", True)
@@ -282,9 +267,7 @@ class Bluez:
         return unwrap(reply.body[0])
 
     async def adapter_properties(self) -> dict[str, Any]:
-        reply = await self._call(
-            self.adapter_path, PROPERTIES, "GetAll", "s", [ADAPTER]
-        )
+        reply = await self._call(self.adapter_path, PROPERTIES, "GetAll", "s", [ADAPTER])
         return unwrap(reply.body[0])
 
     async def trust(self, device_path: str) -> None:
