@@ -24,7 +24,7 @@ dev = [
   # the tests exercise the same API. python3-mpd and python3-systemd are
   # not here: the tests replace them, and python-systemd needs a C build.
   "dbus-next==0.2.3",
-  "paho-mqtt==2.1.0",
+  "paho-mqtt==2.2.0",
 ]
 
 [tool.uv]
