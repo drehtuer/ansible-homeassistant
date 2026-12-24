@@ -1,14 +1,18 @@
 ---
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
 profile: production
 
-# vendor/: the shared roles of ansible-workstation, linted in that
-# repository. .github/: workflows, checked by GitHub and actionlint.
 exclude_paths:
   - .venv/
   - .ansible/
   - .github/
-  - vendor/
+  - .pre-commit-config.yaml
+  - node_modules/
+  - build/
   - openspec/
+  - vendor/
 
 warn_list:
   - experimental
