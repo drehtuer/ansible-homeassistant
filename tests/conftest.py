@@ -38,9 +38,7 @@ class FakeClock:
         self.now = 0.0
         self.timers: list[FakeTimer] = []
 
-    def call_later(
-        self, delay: float, callback: Callable[[], None]
-    ) -> FakeTimer:
+    def call_later(self, delay: float, callback: Callable[[], None]) -> FakeTimer:
         timer = FakeTimer(self.now + delay, callback)
         self.timers.append(timer)
         return timer

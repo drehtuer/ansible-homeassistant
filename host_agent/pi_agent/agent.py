@@ -53,9 +53,7 @@ class BluezApi(Protocol):
 class Publisher(Protocol):
     """What the agent needs from ``mqtt.MqttLink``."""
 
-    def publish(
-        self, topic: str, payload: str, retain: bool = True
-    ) -> None: ...
+    def publish(self, topic: str, payload: str, retain: bool = True) -> None: ...
 
 
 # What a failed D-Bus call raises: dbus_next.DBusError is an Exception,
@@ -96,9 +94,7 @@ class Agent:
         self._read_health = read_health
         self._model = model
         # The window's timer runs on the loop; the tests pass a fake clock.
-        self.window = PairingWindow(
-            config.pairing_window, scheduler or loop, self._window_event
-        )
+        self.window = PairingWindow(config.pairing_window, scheduler or loop, self._window_event)
         self.gate = PairingGate(self.window)
         self.errors = ErrorLog(config.recent_errors)
         self.bluetooth = BluetoothState()
@@ -127,14 +123,10 @@ class Agent:
         self._send(topic, payload)
 
     def _publish_json(self, topic: str, doc: Mapping[str, Any]) -> None:
-        self._publish(
-            topic, json.dumps(doc, sort_keys=True, ensure_ascii=False)
-        )
+        self._publish(topic, json.dumps(doc, sort_keys=True, ensure_ascii=False))
 
     def publish_discovery(self) -> None:
-        for topic, payload in messages(
-            self.topics, self.config.hostname, self._model
-        ):
+        for topic, payload in messages(self.topics, self.config.hostname, self._model):
             self._send(topic, payload)
 
     def on_mqtt_connected(self) -> None:
@@ -148,9 +140,7 @@ class Agent:
             self._send(topic, payload)
         self._send(self.topics.availability, "online")
 
-    def on_mqtt_message(
-        self, topic: str, payload: bytes, retained: bool
-    ) -> None:
+    def on_mqtt_message(self, topic: str, payload: bytes, retained: bool) -> None:
         if topic == self.topics.cmd_pairing:
             # A retained command would open the window at every
             # reconnect; Home Assistant's button never retains.
@@ -253,9 +243,7 @@ class Agent:
         self._wake.set()
 
     def is_paired(self, device_path: str) -> bool:
-        return any(
-            d.path == device_path and d.paired for d in self.bluetooth.devices
-        )
+        return any(d.path == device_path and d.paired for d in self.bluetooth.devices)
 
     # --- Status ------------------------------------------------------
 
@@ -267,9 +255,7 @@ class Agent:
             return
         state = parse_objects(objects, self._bluez.adapter_path)
         for device in state.devices:
-            if self.gate.should_trust(
-                device.path, device.paired, device.trusted
-            ):
+            if self.gate.should_trust(device.path, device.paired, device.trusted):
                 try:
                     await self._bluez.trust(device.path)
                 except BluezError as error:
@@ -291,9 +277,7 @@ class Agent:
         log.debug("Journal error from %s", entry.unit)
         self.errors.add(entry)
         if self._errors_timer is None:
-            self._errors_timer = self._loop.call_later(
-                ERRORS_DELAY, self._publish_errors
-            )
+            self._errors_timer = self._loop.call_later(ERRORS_DELAY, self._publish_errors)
 
     def _publish_errors(self) -> None:
         self._errors_timer = None
@@ -308,9 +292,7 @@ class Agent:
                 # A bug in one reading must not end the status updates.
                 log.exception("Status refresh failed")
             try:
-                await asyncio.wait_for(
-                    self._wake.wait(), self.config.status_interval
-                )
+                await asyncio.wait_for(self._wake.wait(), self.config.status_interval)
                 await asyncio.sleep(SETTLE)
             except TimeoutError:
                 pass

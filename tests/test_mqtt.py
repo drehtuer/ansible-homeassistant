@@ -60,9 +60,7 @@ class Recorder:
 def make_link(loop: asyncio.AbstractEventLoop):
     client = FakeClient()
     recorder = Recorder()
-    link = MqttLink(
-        client, TOPICS, loop, recorder.on_connected, recorder.on_message
-    )
+    link = MqttLink(client, TOPICS, loop, recorder.on_connected, recorder.on_message)
     return client, recorder, link
 
 
@@ -152,9 +150,7 @@ def test_messages_reach_the_loop() -> None:
         message.retain = False
         client.on_message(client, None, message)
         await asyncio.sleep(0)
-        assert recorder.messages == [
-            ("pi-agent/pi/cmd/pairing", b"OPEN", False)
-        ]
+        assert recorder.messages == [("pi-agent/pi/cmd/pairing", b"OPEN", False)]
 
     asyncio.run(scenario())
 

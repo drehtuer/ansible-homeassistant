@@ -8,6 +8,7 @@ credential.
 """
 
 import asyncio
+import contextlib
 import json
 import sys
 
@@ -53,9 +54,7 @@ class HomeAssistant:
     async def request(self, method, path, *, what, **kwargs):
         """Call the HTTP API and return its JSON."""
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
-        async with self.session.request(
-            method, URL + path, headers=headers, **kwargs
-        ) as response:
+        async with self.session.request(method, URL + path, headers=headers, **kwargs) as response:
             if response.status >= 400:
                 # Form errors name the field at fault, not its value.
                 try:
@@ -87,11 +86,7 @@ class HomeAssistant:
                     if response.status == 404:
                         return {"user", *LATER_STEPS}
                     if response.status == 200:
-                        return {
-                            step["step"]
-                            for step in await response.json()
-                            if step["done"]
-                        }
+                        return {step["step"] for step in await response.json() if step["done"]}
             except aiohttp.ClientError:
                 pass
             await asyncio.sleep(2)
@@ -159,9 +154,7 @@ class HomeAssistant:
         )
         self.token = tokens["access_token"]
         self.refresh_token = tokens["refresh_token"]
-        self.socket = await self.session.ws_connect(
-            f"{URL}/api/websocket", max_msg_size=0
-        )
+        self.socket = await self.session.ws_connect(f"{URL}/api/websocket", max_msg_size=0)
         await self.socket.receive_json()
         await self.socket.send_json({"type": "auth", "access_token": self.token})
         if (await self.socket.receive_json())["type"] != "auth_ok":
@@ -185,9 +178,7 @@ class HomeAssistant:
             await self.socket.close()
             self.socket = None
         if self.refresh_token:
-            async with self.session.post(
-                f"{URL}/auth/revoke", data={"token": self.refresh_token}
-            ):
+            async with self.session.post(f"{URL}/auth/revoke", data={"token": self.refresh_token}):
                 pass
             self.refresh_token = self.token = None
 
@@ -305,21 +296,15 @@ class HomeAssistant:
             return
         for item in missing:
             if not self.check:
-                await self.command(
-                    "marketplace/repository/install", repository=item["id"]
-                )
+                await self.command("marketplace/repository/install", repository=item["id"])
             self.changes.append(f"{item['full_name']} installed")
         self.restart_needed = not self.check
 
     async def restart(self):
         """Restart Home Assistant, which loads newly installed integrations."""
-        try:
-            await self.command(
-                "call_service", domain="homeassistant", service="restart"
-            )
-        except (TypeError, aiohttp.ClientError):
-            # It is often gone before it answers.
-            pass
+        # It is often gone before it answers.
+        with contextlib.suppress(TypeError, aiohttp.ClientError):
+            await self.command("call_service", domain="homeassistant", service="restart")
         await self.socket.close()
         await asyncio.sleep(RESTART_DELAY)
         await self.wait_until_started()
@@ -364,9 +349,7 @@ class HomeAssistant:
                 await self.add_integration(domain, answers)
             if self.settings["disable_bluetooth"]:
                 await self.disable_bluetooth(wait=first_start)
-            await self.install_from_marketplace(
-                self.settings["marketplace"], first_start
-            )
+            await self.install_from_marketplace(self.settings["marketplace"], first_start)
             if self.restart_needed:
                 await self.restart()
         finally:
@@ -384,9 +367,7 @@ async def main():
             failed = str(error)
         except (aiohttp.ClientError, TimeoutError, TypeError) as error:
             failed = f"connection to Home Assistant failed: {type(error).__name__}"
-    print(json.dumps(
-        {"changes": setup.changes, "notes": setup.notes, "failed": failed}
-    ))
+    print(json.dumps({"changes": setup.changes, "notes": setup.notes, "failed": failed}))
 
 
 asyncio.run(main())

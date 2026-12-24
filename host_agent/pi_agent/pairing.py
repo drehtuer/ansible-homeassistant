@@ -27,9 +27,7 @@ class Handle(Protocol):
 class Scheduler(Protocol):
     """Runs a callback later; the asyncio event loop is one."""
 
-    def call_later(
-        self, delay: float, callback: Callable[[], None]
-    ) -> Handle: ...
+    def call_later(self, delay: float, callback: Callable[[], None]) -> Handle: ...
 
 
 class WindowEvent(enum.Enum):

@@ -48,10 +48,7 @@ def call(agent: PairingAgent, member: str, *args: Any) -> Any:
 def test_agent_interface_signatures(clock: FakeClock) -> None:
     # The signatures BlueZ's org.bluez.Agent1 documentation gives.
     _, _, agent = make_agent(clock)
-    found = {
-        name: (m.in_signature, m.out_signature)
-        for name, m in methods(agent).items()
-    }
+    found = {name: (m.in_signature, m.out_signature) for name, m in methods(agent).items()}
     assert found == {
         "Release": ("", ""),
         "RequestPinCode": ("o", "s"),
@@ -76,9 +73,7 @@ def test_agent_interface_signatures(clock: FakeClock) -> None:
         ("RequestAuthorization", (PHONE,)),
     ],
 )
-def test_pairing_requests_are_gated(
-    clock: FakeClock, member: str, args: tuple
-) -> None:
+def test_pairing_requests_are_gated(clock: FakeClock, member: str, args: tuple) -> None:
     window, _, agent = make_agent(clock)
     with pytest.raises(DBusError) as error:
         call(agent, member, *args)
@@ -130,9 +125,7 @@ def test_unwrap() -> None:
 # --- Signals ---------------------------------------------------------
 
 
-def signal(
-    path: str, interface: str, member: str, signature: str, body: list
-) -> Message:
+def signal(path: str, interface: str, member: str, signature: str, body: list) -> Message:
     return Message.new_signal(path, interface, member, signature, body)
 
 
@@ -244,15 +237,11 @@ def props_changed(path: str, interface: str, changed: dict) -> Message:
             None,
         ),
         (
-            props_changed(
-                ADAPTER, "org.bluez.Adapter1", {"Powered": Variant("b", True)}
-            ),
+            props_changed(ADAPTER, "org.bluez.Adapter1", {"Powered": Variant("b", True)}),
             Event.APPEARED,
         ),
         (
-            props_changed(
-                ADAPTER, "org.bluez.Adapter1", {"Powered": Variant("b", False)}
-            ),
+            props_changed(ADAPTER, "org.bluez.Adapter1", {"Powered": Variant("b", False)}),
             None,
         ),
         (
@@ -264,9 +253,7 @@ def props_changed(path: str, interface: str, changed: dict) -> Message:
             None,
         ),
         (
-            props_changed(
-                PHONE, "org.bluez.Device1", {"Connected": Variant("b", True)}
-            ),
+            props_changed(PHONE, "org.bluez.Device1", {"Connected": Variant("b", True)}),
             Event.CHANGED,
         ),
         (
@@ -286,9 +273,7 @@ def props_changed(path: str, interface: str, changed: dict) -> Message:
             Event.CHANGED,
         ),
         (
-            props_changed(
-                PHONE, "org.bluez.Battery1", {"Percentage": Variant("y", 50)}
-            ),
+            props_changed(PHONE, "org.bluez.Battery1", {"Percentage": Variant("y", 50)}),
             None,
         ),
     ],
@@ -329,11 +314,7 @@ class FakeBus:
         return Message.new_method_return(message, signature, values)
 
     def sets(self) -> list[tuple[str, str, Any]]:
-        return [
-            (m.path, m.body[1], m.body[2].value)
-            for m in self.sent
-            if m.member == "Set"
-        ]
+        return [(m.path, m.body[1], m.body[2].value) for m in self.sent if m.member == "Set"]
 
 
 def test_hide() -> None:

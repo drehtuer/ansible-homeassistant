@@ -63,9 +63,7 @@ class MqttLink:
 
     def start(self, host: str, port: int, keepalive: int) -> None:
         """Connect in the background; returns at once."""
-        self._client.will_set(
-            self._topics.availability, "offline", qos=QOS, retain=True
-        )
+        self._client.will_set(self._topics.availability, "offline", qos=QOS, retain=True)
         self._client.reconnect_delay_set(min_delay=1, max_delay=60)
         self._client.connect_async(host, port, keepalive)
         self._client.loop_start()
@@ -85,9 +83,7 @@ class MqttLink:
         if not self._client.is_connected():
             self._client.disconnect()
             return
-        info = self._client.publish(
-            self._topics.availability, "offline", qos=QOS, retain=True
-        )
+        info = self._client.publish(self._topics.availability, "offline", qos=QOS, retain=True)
         try:
             info.wait_for_publish(timeout)
         except (RuntimeError, ValueError) as error:
@@ -113,9 +109,7 @@ class MqttLink:
         log.info("Connected to the broker")
         # Subscribed here, not once: a reconnect with a clean session has
         # forgotten them.
-        client.subscribe(
-            [(self._topics.cmd_pairing, QOS), (self._topics.ha_status, QOS)]
-        )
+        client.subscribe([(self._topics.cmd_pairing, QOS), (self._topics.ha_status, QOS)])
         self._loop.call_soon_threadsafe(self._on_connected)
 
     def _handle_connect_fail(self, client: Any, userdata: Any) -> None:
@@ -136,9 +130,7 @@ class MqttLink:
         level = logging.INFO if reason_code == 0 else logging.WARNING
         log.log(level, "Disconnected from the broker: %s", reason_code)
 
-    def _handle_message(
-        self, client: Any, userdata: Any, message: Any
-    ) -> None:
+    def _handle_message(self, client: Any, userdata: Any, message: Any) -> None:
         self._loop.call_soon_threadsafe(
             self._on_message,
             message.topic,

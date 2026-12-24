@@ -53,9 +53,7 @@ def cli(*args: str | Path, stdin: str = "") -> bytes:
             check=False,
         )
     except FileNotFoundError:
-        raise SecretsError(
-            "keepassxc-cli not found; run this in the Dev Container"
-        ) from None
+        raise SecretsError("keepassxc-cli not found; run this in the Dev Container") from None
     if result.returncode != 0:
         detail = result.stderr.decode(errors="replace").strip()
         raise SecretsError(f"keepassxc-cli {args[0]} failed: {detail}")
@@ -91,15 +89,10 @@ class Database:
 
     def _read(self, group: ET.Element, prefix: str, skip: str | None) -> None:
         for entry in group.findall("Entry"):
-            fields = {
-                s.findtext("Key"): s.findtext("Value") or ""
-                for s in entry.findall("String")
-            }
+            fields = {s.findtext("Key"): s.findtext("Value") or "" for s in entry.findall("String")}
             name = prefix + fields.get("Title", "")
             self.values[name] = fields.get("Password", "")
-            self.attachments[name] = {
-                b.findtext("Key") or "" for b in entry.findall("Binary")
-            }
+            self.attachments[name] = {b.findtext("Key") or "" for b in entry.findall("Binary")}
         for child in group.findall("Group"):
             if skip and child.findtext("UUID") == skip:
                 continue
@@ -115,7 +108,11 @@ class Database:
         if command == "export":
             options, args = args, ()
         return cli(
-            command, "--quiet", *options, self.path, *args,
+            command,
+            "--quiet",
+            *options,
+            self.path,
+            *args,
             stdin=f"{self.password}\n{stdin}",
         )
 
@@ -141,7 +138,9 @@ class Database:
         self._make_groups(entry)
         command = "edit" if entry in self.values else "add"
         self.run(
-            command, entry, options=("--password-prompt",),
+            command,
+            entry,
+            options=("--password-prompt",),
             stdin=f"{value}\n{value}\n",
         )
         self.values[entry] = value
@@ -157,7 +156,10 @@ class Database:
             source = Path(tmp) / "attachment"
             source.write_bytes(content)
             self.run(
-                "attachment-import", entry, name, str(source),
+                "attachment-import",
+                entry,
+                name,
+                str(source),
                 options=("--force",),
             )
         self.attachments.setdefault(entry, set()).add(name)
@@ -194,7 +196,10 @@ def create() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / DATABASE.name
         cli(
-            "db-create", "--quiet", "--set-password", copy,
+            "db-create",
+            "--quiet",
+            "--set-password",
+            copy,
             stdin=f"{password}\n{password}\n",
         )
         Database(copy).set_value(VAULT_ENTRY, vault_password)
@@ -225,12 +230,8 @@ class Loader(yaml.SafeLoader):
     """YAML with Ansible's tags."""
 
 
-Loader.add_constructor(
-    "!vault", lambda loader, node: Vaulted(loader.construct_scalar(node))
-)
-Loader.add_constructor(
-    "!unsafe", lambda loader, node: loader.construct_scalar(node)
-)
+Loader.add_constructor("!vault", lambda loader, node: Vaulted(loader.construct_scalar(node)))
+Loader.add_constructor("!unsafe", lambda loader, node: loader.construct_scalar(node))
 
 
 def vaulted_values(data: Any, path: str = "") -> Iterator[tuple[str, str]]:
@@ -249,10 +250,16 @@ def repository_secrets(
     library: VaultLib, root: Path = ROOT
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """Decrypt every inline value and every vaulted file."""
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=root, capture_output=True, check=True,
-    ).stdout.decode().split("\0")
+    listed = (
+        subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=root,
+            capture_output=True,
+            check=True,
+        )
+        .stdout.decode()
+        .split("\0")
+    )
     values: dict[str, str] = {}
     files: dict[str, bytes] = {}
     for name in sorted(set(filter(None, listed))):
@@ -280,26 +287,20 @@ def sync(check: bool = False) -> bool:
     Entries the repository no longer has are named, never deleted.
     """
     if not DATABASE.exists():
-        raise SecretsError(f"{DATABASE} not found; see README.adoc, \"Secrets\"")
+        raise SecretsError(f'{DATABASE} not found; see README.adoc, "Secrets"')
     before = digest(DATABASE)
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / DATABASE.name
         shutil.copyfile(DATABASE, copy)
         database = Database(copy)
         values, files = repository_secrets(vault(database))
-        stale_values = {
-            k: v for k, v in values.items() if database.values.get(k) != v
-        }
+        stale_values = {k: v for k, v in values.items() if database.values.get(k) != v}
         stale_files = {
-            k: v
-            for k, v in files.items()
-            if database.attachment(k, k.rsplit("/", 1)[-1]) != v
+            k: v for k, v in files.items() if database.attachment(k, k.rsplit("/", 1)[-1]) != v
         }
         for entry in sorted(stale_values | stale_files):
             print(f"{'differs' if check else 'updated'}: {entry}")
-        for entry in sorted(
-            database.values.keys() - values.keys() - files.keys() - {VAULT_ENTRY}
-        ):
+        for entry in sorted(database.values.keys() - values.keys() - files.keys() - {VAULT_ENTRY}):
             print(f"only in KeePass, left alone: {entry}")
         if check or not (stale_values or stale_files):
             return not (stale_values or stale_files)
@@ -309,8 +310,7 @@ def sync(check: bool = False) -> bool:
             database.set_attachment(entry, entry.rsplit("/", 1)[-1], content)
         written = Database(copy)
         if any(written.values.get(k) != v for k, v in values.items()) or any(
-            written.attachment(k, k.rsplit("/", 1)[-1]) != v
-            for k, v in files.items()
+            written.attachment(k, k.rsplit("/", 1)[-1]) != v for k, v in files.items()
         ):
             raise SecretsError("the changed database does not read back; unchanged")
         install(copy, before)
@@ -324,13 +324,11 @@ def set_secret(path: Path, name: str, value: str) -> None:
     if not value or "\n" in value:
         raise SecretsError("the value must be one line and not empty")
     if not DATABASE.exists():
-        raise SecretsError(f"{DATABASE} not found; see README.adoc, \"Secrets\"")
+        raise SecretsError(f'{DATABASE} not found; see README.adoc, "Secrets"')
     ciphertext = vault(Database(DATABASE)).encrypt(value).decode()
     block = [f"{name}: !vault |"] + [f"  {x}" for x in ciphertext.splitlines()]
     lines = path.read_text().splitlines()
-    start = next(
-        (i for i, x in enumerate(lines) if x.startswith(f"{name}:")), None
-    )
+    start = next((i for i, x in enumerate(lines) if x.startswith(f"{name}:")), None)
     if start is None:
         lines += ["", *block]
     else:

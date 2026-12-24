@@ -87,9 +87,7 @@ class BluetoothState:
         }
 
 
-def parse_objects(
-    objects: ManagedObjects, adapter_path: str
-) -> BluetoothState:
+def parse_objects(objects: ManagedObjects, adapter_path: str) -> BluetoothState:
     """Devices and media players below ``adapter_path``, sorted by name."""
     devices: list[Device] = []
     addresses: dict[str, str] = {}

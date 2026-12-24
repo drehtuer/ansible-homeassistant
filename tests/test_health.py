@@ -117,8 +117,7 @@ def test_wireless() -> None:
 
 def test_iw_link() -> None:
     text = (
-        "Connected to 00:11:22:33:44:55 (on wlan0)\n"
-        "\tSSID: home\n\tfreq: 5180\n\tsignal: -61 dBm\n"
+        "Connected to 00:11:22:33:44:55 (on wlan0)\n\tSSID: home\n\tfreq: 5180\n\tsignal: -61 dBm\n"
     )
     assert parse_iw_link(text) == -61.0
     assert parse_iw_link("Not connected.\n") is None
@@ -131,14 +130,10 @@ def test_btime() -> None:
         parse_btime("cpu 1 2 3\n")
 
 
-def fake_command(
-    tmp_path: Path, name: str, output: str, rc: int = 0
-) -> list[str]:
+def fake_command(tmp_path: Path, name: str, output: str, rc: int = 0) -> list[str]:
     """A command that prints ``output``, for the reader's subprocesses."""
     script = tmp_path / name
-    script.write_text(
-        f"import sys\nsys.stdout.write({output!r})\nsys.exit({rc})\n"
-    )
+    script.write_text(f"import sys\nsys.stdout.write({output!r})\nsys.exit({rc})\n")
     return [sys.executable, str(script)]
 
 
@@ -155,9 +150,7 @@ def make_reader(tmp_path: Path, **overrides: object) -> HealthReader:
         "throttled_sysfs": tmp_path / "missing",
         "vcgencmd": fake_command(tmp_path, "vcgencmd", "throttled=0x50000\n"),
         "iw": fake_command(tmp_path, "iw", "", rc=1),
-        "statvfs": lambda path: os.statvfs_result(
-            (4096, 4096, 1000, 500, 500, 0, 0, 0, 0, 255)
-        ),
+        "statvfs": lambda path: os.statvfs_result((4096, 4096, 1000, 500, 500, 0, 0, 0, 0, 255)),
         "clock": lambda: datetime(2025, 12, 22, 7, 0, tzinfo=UTC),
     }
     options.update(overrides)

@@ -22,9 +22,7 @@ import keepass  # noqa: E402
 # Linting decrypts nothing, so CI and a machine without the KeePass database
 # can do it; Ansible still insists on some password.
 NO_VAULT = {
-    "ANSIBLE_VAULT_PASSWORD_FILE": str(
-        ROOT / "tests" / "data" / "placeholder-vault-password"
-    )
+    "ANSIBLE_VAULT_PASSWORD_FILE": str(ROOT / "tests" / "data" / "placeholder-vault-password")
 }
 
 
@@ -69,9 +67,7 @@ def ping(c: Context) -> None:
         "check": "Dry run: change nothing and show the diff.",
     },
 )
-def run_playbook(
-    c: Context, playbook: str = "playbooks/site.yml", check: bool = False
-) -> None:
+def run_playbook(c: Context, playbook: str = "playbooks/site.yml", check: bool = False) -> None:
     """Run one playbook against the Pi."""
     if not (ROOT / playbook).is_file():
         raise Exit(f"No such playbook: {playbook}", code=2)

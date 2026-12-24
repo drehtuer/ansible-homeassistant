@@ -73,9 +73,7 @@ class MpdReader:
             return await asyncio.wait_for(self._read(), self._timeout)
         except _errors() as error:
             if self._client is not None:
-                log.info(
-                    "Lost mpd at %s:%s: %s", self._host, self._port, error
-                )
+                log.info("Lost mpd at %s:%s: %s", self._host, self._port, error)
             self.close()
             return None
 

@@ -63,9 +63,7 @@ class MpdStatus:
     file: str = ""
 
     @classmethod
-    def from_mpd(
-        cls, status: Mapping[str, Any], song: Mapping[str, Any]
-    ) -> MpdStatus:
+    def from_mpd(cls, status: Mapping[str, Any], song: Mapping[str, Any]) -> MpdStatus:
         def text(value: Any) -> str:
             # mpd repeats a tag as a list when it appears more than once.
             if isinstance(value, list):
@@ -115,9 +113,7 @@ def parse_pw_dump(objects: Iterable[Mapping[str, Any]]) -> list[Stream]:
         props = info.get("props") or {}
         media_class = props.get("media.class")
         kind, address = _classify(props)
-        if media_class == STREAM_OUTPUT or (
-            media_class == AUDIO_SOURCE and kind is Kind.BLUETOOTH
-        ):
+        if media_class == STREAM_OUTPUT or (media_class == AUDIO_SOURCE and kind is Kind.BLUETOOTH):
             streams.append(
                 Stream(
                     node_id=int(obj.get("id", -1)),

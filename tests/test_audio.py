@@ -85,17 +85,13 @@ def test_other_streams_and_sources_are_classified() -> None:
         },
         {"id": 7, "type": "PipeWire:Interface:Node", "info": None},
     ]
-    assert parse_pw_dump(data) == [
-        Stream(5, "speaker-test", Kind.OTHER, "running")
-    ]
+    assert parse_pw_dump(data) == [Stream(5, "speaker-test", Kind.OTHER, "running")]
 
 
 def test_bluetooth_playing() -> None:
     streams = parse_pw_dump(load_json("pw-dump-bluetooth.json"))
     state = active_audio(streams, MpdStatus("stop"), BLUETOOTH)
-    assert state == AudioState(
-        source="bluetooth", title="Song", artist="Band", device="Pixel 8"
-    )
+    assert state == AudioState(source="bluetooth", title="Song", artist="Band", device="Pixel 8")
     assert state.as_json()["media"] == "Band - Song"
 
 
@@ -124,9 +120,7 @@ def test_mpd_playing_upnp_track() -> None:
 def test_mpd_status_wins_over_its_stream() -> None:
     # Paused in mpd while PipeWire still drains the stream.
     streams = parse_pw_dump(load_json("pw-dump-mpd.json"))
-    state = active_audio(
-        streams, MpdStatus("pause", title="T"), BluetoothState()
-    )
+    state = active_audio(streams, MpdStatus("pause", title="T"), BluetoothState())
     assert state == AudioState()
 
 
@@ -145,9 +139,7 @@ def test_both_playing_shows_mpd_title() -> None:
 
 
 def test_radio_stream_name() -> None:
-    mpd = MpdStatus.from_mpd(
-        {"state": "play"}, {"file": "http://radio/stream", "name": "Radio X"}
-    )
+    mpd = MpdStatus.from_mpd({"state": "play"}, {"file": "http://radio/stream", "name": "Radio X"})
     state = active_audio([], mpd, BluetoothState())
     assert state.title == "Radio X"
 
@@ -169,7 +161,5 @@ def test_nothing_playing() -> None:
 
 
 def test_repeated_tags_are_joined() -> None:
-    mpd = MpdStatus.from_mpd(
-        {"state": "play"}, {"title": "T", "artist": ["A", "B"]}
-    )
+    mpd = MpdStatus.from_mpd({"state": "play"}, {"title": "T", "artist": ["A", "B"]})
     assert mpd.artist == "A, B"
