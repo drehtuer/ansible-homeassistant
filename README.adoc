@@ -185,6 +185,14 @@ Then run the tasks in the container, in VS Code's terminal or from the host:
 devcontainer exec --workspace-folder . invoke run-playbook --playbook=playbooks/home_assistant.yml
 ----
 
+In a git worktree, start the container with the main checkout's `.git`
+mounted as well. The worktree only points to it, and the tasks need git:
+
+[source,bash]
+----
+G="$(git rev-parse --path-format=absolute --git-common-dir)" && devcontainer up --workspace-folder . --remove-existing-container --mount "type=bind,source=$G,target=$G"
+----
+
 They also work on the host itself if `keepassxc-cli` is installed there.
 Ansible gets the vault password from `scripts/vault-password.sh`, which asks
 KeePass each time; no copy lies in the working tree.
