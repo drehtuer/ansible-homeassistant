@@ -22,6 +22,15 @@ home_assistant_owner_username: drehtuer
 home_assistant_marketplace:
   - greghesp/ha-bambulab
 
+# Dashboards created from roles/home_assistant/files/dashboards/.
+home_assistant_dashboards:
+  - url_path: home-maintenance
+    title: Maintenance
+    icon: mdi:wrench-check
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/maintenance.yaml')
+         | from_yaml }}
+
 home_assistant_owner_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256
   61653837326165376130626165663933383238363838363333633236303337373230633737383335
