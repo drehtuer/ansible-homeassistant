@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 10
     container:
       # yamllint disable-line rule:line-length
-      image: ghcr.io/drehtuer/docs:latest@sha256:57ff83c9a6afb45df0ceab576608f5711a3aeedd7e7c2bb4c0afe13515683773
+      image: ghcr.io/drehtuer/docs:latest@sha256:5167dd15c4d93d92ffb4bf3eae29c87cf6f37f80ebeab1c894da0c48f3f5ea90
     # A container job runs steps with sh unless told otherwise; the steps
     # below are bash.
     defaults:
