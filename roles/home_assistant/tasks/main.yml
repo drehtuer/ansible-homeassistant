@@ -9,8 +9,9 @@
 # Integrations, users and dashboards live in config/ (.storage, the
 # database, configuration.yaml). This role creates that directory and never
 # a file inside it: Home Assistant writes its own configuration.yaml on the
-# first start. The owner account, core settings and integrations below are
-# set up through its API; everything else is left as the UI left it.
+# first start. The owner account, core settings, integrations and the
+# dashboards in home_assistant_dashboards are set up through its API;
+# everything else is left as the UI left it.
 
 - name: Create the Home Assistant directory
   ansible.builtin.file:
@@ -83,7 +84,7 @@
     # On a new host a check run has not started the container.
     - not (ansible_check_mode and home_assistant_compose is changed)
   block:
-    - name: Create the owner, core settings and integrations
+    - name: Create the owner, core settings, integrations and dashboards
       ansible.builtin.command:
         argv:
           - docker

@@ -26,10 +26,23 @@ CONNECT_ATTEMPTS = 3
 CONNECT_DELAY = 10
 # After a restart was asked for, the old process still answers for a moment.
 RESTART_DELAY = 20
+# Template helpers for the electricity base price. Home Assistant derives the
+# entity IDs from the names. The energy dashboard takes a cost only together
+# with a meter, so the base price gets one that stays at 0 kWh.
+BASE_PRICE = ("Electricity base price", "sensor.electricity_base_price")
+BASE_PRICE_METER = ("Electricity base price energy", "sensor.electricity_base_price_energy")
+# Grows without a yearly reset, which would count as a negative cost.
+BASE_PRICE_STATE = (
+    "{{{{ ((now() - as_datetime('2026-01-01T00:00:00+01:00')).total_seconds()"
+    " / 86400 * {per_year} / 365) | round(3) }}}}"
+)
 
 
 class SetupError(Exception):
     """Home Assistant refused something."""
+
+    # The WebSocket API's error code.
+    code = None
 
 
 class NoConnection(SetupError):
@@ -73,7 +86,9 @@ class HomeAssistant:
             if answer.get("id") == self.message_id and answer["type"] == "result":
                 break
         if not answer["success"]:
-            raise SetupError(f"{kind}: {answer['error'].get('message')}")
+            error = SetupError(f"{kind}: {answer['error'].get('message')}")
+            error.code = answer["error"].get("code")
+            raise error
         return answer["result"]
 
     async def wait_until_started(self):
@@ -300,6 +315,130 @@ class HomeAssistant:
             self.changes.append(f"{item['full_name']} installed")
         self.restart_needed = not self.check
 
+    async def add_template_sensor(self, name, **options):
+        """Add a template sensor helper, unless one has that name."""
+        if any(entry["title"] == name for entry in await self.entries("template")):
+            return
+        flows = "/api/config/config_entries/flow"
+        what = f"adding helper {name}"
+        flow = await self.request("POST", flows, what=what, json={"handler": "template"})
+        path = f"{flows}/{flow['flow_id']}"
+        finished = False
+        try:
+            # The first page asks for the kind of helper.
+            await self.request("POST", path, what=what, json={"next_step_id": "sensor"})
+            flow = await self.request(
+                "POST", path, what=what, json={"name": name, "additional_options": {}, **options}
+            )
+            finished = flow["type"] == "create_entry"
+        finally:
+            if not finished:
+                await self.request("DELETE", path, what=f"cancelling helper {name}")
+        if not finished:
+            raise SetupError(f"{what}: {flow.get('errors') or flow['type']}")
+
+    async def energy_configured(self):
+        """Return whether the energy dashboard has any source or device."""
+        try:
+            preferences = await self.command("energy/get_prefs")
+        except SetupError as error:
+            if error.code == "not_found":
+                return False
+            raise
+        return any(preferences.values())
+
+    async def configure_energy(self, electricity):
+        """Set up the energy dashboard with prices, unless it is in use.
+
+        Every plug is a grid connection of its own: only those have a price.
+        """
+        if not electricity or await self.energy_configured():
+            return
+        if not self.check:
+            await self.add_template_sensor(
+                BASE_PRICE[0],
+                state=BASE_PRICE_STATE.format(per_year=electricity["base_price_per_year"]),
+                device_class="monetary",
+                state_class="total",
+                unit_of_measurement=self.settings["core"]["currency"],
+            )
+            await self.add_template_sensor(
+                BASE_PRICE_METER[0],
+                state="{{ 0 }}",
+                device_class="energy",
+                state_class="total_increasing",
+                unit_of_measurement="kWh",
+            )
+            unused = dict.fromkeys(
+                (
+                    "stat_energy_to",
+                    "stat_cost",
+                    "entity_energy_price",
+                    "number_energy_price",
+                    "stat_compensation",
+                    "entity_energy_price_export",
+                    "number_energy_price_export",
+                )
+            )
+            grid = [
+                {
+                    **unused,
+                    "type": "grid",
+                    "name": meter["name"],
+                    "stat_energy_from": meter["energy"],
+                    "stat_rate": meter["power"],
+                    "number_energy_price": electricity["price_per_kwh"],
+                }
+                for meter in electricity["meters"]
+            ]
+            grid.append(
+                {
+                    **unused,
+                    "type": "grid",
+                    "name": "Base price",
+                    "stat_energy_from": BASE_PRICE_METER[1],
+                    "stat_cost": BASE_PRICE[1],
+                }
+            )
+            devices = [
+                {
+                    "name": meter["name"],
+                    "stat_consumption": meter["energy"],
+                    "stat_rate": meter["power"],
+                }
+                for meter in electricity["meters"]
+            ]
+            await self.command("energy/save_prefs", energy_sources=grid, device_consumption=devices)
+        self.changes.append("energy dashboard configured")
+
+    async def add_dashboards(self, dashboards):
+        """Add the dashboards that are missing. One that is there stays."""
+        if not dashboards:
+            return
+        present = {item["url_path"] for item in await self.command("lovelace/dashboards/list")}
+        for dashboard in dashboards:
+            path = dashboard["url_path"]
+            if path in present:
+                continue
+            if not self.check:
+                created = await self.command(
+                    "lovelace/dashboards/create",
+                    url_path=path,
+                    title=dashboard["title"],
+                    icon=dashboard["icon"],
+                    show_in_sidebar=True,
+                    require_admin=False,
+                )
+                try:
+                    await self.command(
+                        "lovelace/config/save", url_path=path, config=dashboard["config"]
+                    )
+                except SetupError:
+                    # Left empty, the next run would take it for finished.
+                    await self.command("lovelace/dashboards/delete", dashboard_id=created["id"])
+                    raise
+            self.changes.append(f"dashboard {path} added")
+
     async def restart(self):
         """Restart Home Assistant, which loads newly installed integrations."""
         # It is often gone before it answers.
@@ -349,6 +488,8 @@ class HomeAssistant:
                 await self.add_integration(domain, answers)
             if self.settings["disable_bluetooth"]:
                 await self.disable_bluetooth(wait=first_start)
+            await self.configure_energy(self.settings["electricity"])
+            await self.add_dashboards(self.settings["dashboards"])
             await self.install_from_marketplace(self.settings["marketplace"], first_start)
             if self.restart_needed:
                 await self.restart()
