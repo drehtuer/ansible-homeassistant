@@ -648,6 +648,12 @@ in the UI stay. To apply a changed file, delete the dashboard under
 _Settings → Dashboards_ and run the playbook; edits made in the UI are lost
 then.
 
+_Network & server_ (`network.yaml`) shows the FRITZ!Box connection and
+throughput, Pi-hole, and the Pi's own temperature, memory, disk, Wi-Fi signal
+and power supply. It can switch the guest Wi-Fi, and Pi-hole's blocking after a
+confirmation. It uses the entities of the _FRITZ!Box Tools_ and _Pi-hole_
+integrations, which are added in the UI, and of the Pi's host agent.
+
 [#mcp-server]
 *MCP server.* AI assistants reach Home Assistant at
 `http://yogsothoth.local:8123/api/mcp` (streamable HTTP) with an access
