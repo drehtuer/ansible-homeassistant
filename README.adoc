@@ -640,6 +640,14 @@ restarts Home Assistant; updates are made in the UI, and removing an entry
 from the list does not uninstall it. A printer is then added under _Settings →
 Devices & services → Add integration → Bambu Lab_.
 
+[#dashboards]
+*Dashboards.* `home_assistant_dashboards` lists dashboards to create, with their
+content in `roles/home_assistant/files/dashboards/`. The playbook creates one
+only if there is none at its address and never changes it afterwards, so edits
+in the UI stay. To apply a changed file, delete the dashboard under
+_Settings → Dashboards_ and run the playbook; edits made in the UI are lost
+then.
+
 [#mcp-server]
 *MCP server.* AI assistants reach Home Assistant at
 `http://yogsothoth.local:8123/api/mcp` (streamable HTTP) with an access

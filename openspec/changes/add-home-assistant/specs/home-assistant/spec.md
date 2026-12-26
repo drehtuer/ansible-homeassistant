@@ -94,6 +94,18 @@ The playbook SHALL install the integrations listed in `home_assistant_marketplac
 - **WHEN** the owner has not accepted the warning
 - **THEN** nothing is installed and the playbook says what to do
 
+### Requirement: Dashboards from the repository
+The playbook SHALL create the dashboards listed in `home_assistant_dashboards` that are missing, through Home Assistant's API. It SHALL NOT change or remove a dashboard that exists.
+
+#### Scenario: Dashboard missing
+- **WHEN** the playbook runs and no dashboard has the configured URL path
+- **THEN** the dashboard is in the sidebar with the configured content
+
+#### Scenario: Dashboard edited in the UI
+- **GIVEN** the operator changed the dashboard in the UI
+- **WHEN** the playbook runs again
+- **THEN** the dashboard is unchanged and the run reports `changed=0`
+
 ### Requirement: Least host access
 The container SHALL NOT run privileged and SHALL NOT be given access to host devices, the host's D-Bus or the Bluetooth adapter; the Bluetooth adapter belongs to the audio player.
 
