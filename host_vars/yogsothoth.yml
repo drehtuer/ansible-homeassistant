@@ -22,6 +22,15 @@ home_assistant_owner_username: drehtuer
 home_assistant_marketplace:
   - greghesp/ha-bambulab
 
+# Dashboards to create; their content is in roles/home_assistant/files/.
+home_assistant_dashboards:
+  - url_path: windows-pcs
+    title: PCs
+    icon: mdi:desktop-tower-monitor
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/windows-pcs.yaml')
+         | from_yaml }}
+
 home_assistant_owner_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256
   61653837326165376130626165663933383238363838363333633236303337373230633737383335

@@ -1,0 +1,351 @@
+---
+# Dashboard "PCs": usage of the Windows PCs, reported by HASS.Agent
+# (README.adoc, "Dashboards"). One section per PC; its cards
+# show "unavailable" while the PC is off.
+views:
+  - title: PCs
+    path: overview
+    icon: mdi:desktop-tower-monitor
+    type: sections
+    max_columns: 3
+    sections:
+      # --- Cthugha -----------------------------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Cthugha
+            icon: mdi:desktop-tower
+          - type: gauge
+            entity: sensor.cthugha_cpuload
+            name: CPU
+            needle: true
+            severity: {green: 0, yellow: 70, red: 90}
+            grid_options: {columns: 6}
+          # HASS.Agent sends an empty value for a load of exactly 0, which
+          # Home Assistant calls "unknown" and a gauge cannot show.
+          - type: gauge
+            entity: sensor.cthugha_gpuload
+            name: GPU
+            needle: true
+            severity: {green: 0, yellow: 70, red: 90}
+            grid_options: {columns: 6}
+            visibility:
+              - condition: state
+                entity: sensor.cthugha_gpuload
+                state_not: unknown
+          - type: tile
+            entity: sensor.cthugha_gpuload
+            name: GPU idle
+            icon: mdi:sleep
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: sensor.cthugha_gpuload
+                state: unknown
+          - type: gauge
+            entity: sensor.cthugha_memoryusage
+            name: Memory
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          # The two GPU values come from PowerShell sensors that call
+          # nvidia-smi: HASS.Agent's own temperature sensor always says 0.
+          - type: gauge
+            entity: sensor.cthugha_gputemp
+            name: GPU temperature
+            min: 20
+            max: 100
+            needle: true
+            severity: {green: 20, yellow: 75, red: 85}
+            grid_options: {columns: 6}
+          # In MiB; the card has 12 GB.
+          - type: gauge
+            entity: sensor.cthugha_gpumemory
+            name: GPU memory
+            min: 0
+            max: 12282
+            needle: true
+            severity: {green: 0, yellow: 9800, red: 11600}
+            grid_options: {columns: 6}
+          # The state of a drive is its label; the numbers are attributes.
+          - type: gauge
+            entity: sensor.cthugha_storage_c
+            attribute: UsedSpacePercentage
+            name: "C: used"
+            unit: "%"
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          - type: gauge
+            entity: sensor.cthugha_storage_x
+            attribute: UsedSpacePercentage
+            name: "X: used"
+            unit: "%"
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          # From the smart plug, so it also works while HASS.Agent is off.
+          - type: gauge
+            entity: sensor.power_cthugha_power
+            name: Power
+            min: 0
+            max: 600
+            needle: true
+            severity: {green: 0, yellow: 350, red: 500}
+            grid_options: {columns: 6}
+          - type: tile
+            entity: sensor.cthugha_windowsupdates_software_updates_pending
+            name: Windows updates
+            icon: mdi:microsoft-windows
+          - type: tile
+            entity: sensor.cthugha_windowsupdates_driver_updates_pending
+            name: Driver updates
+            icon: mdi:expansion-card
+          - type: history-graph
+            title: Load, 24 hours
+            hours_to_show: 24
+            min_y_axis: 0
+            max_y_axis: 100
+            entities:
+              - entity: sensor.cthugha_cpuload
+                name: CPU
+              - entity: sensor.cthugha_gpuload
+                name: GPU
+              - entity: sensor.cthugha_memoryusage
+                name: Memory
+            grid_options: {columns: full}
+          - type: history-graph
+            title: GPU temperature, 24 hours
+            hours_to_show: 24
+            min_y_axis: 20
+            max_y_axis: 100
+            entities:
+              - entity: sensor.cthugha_gputemp
+                name: GPU
+            grid_options: {columns: full}
+          - type: history-graph
+            title: Power, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.power_cthugha_power
+                name: Power
+            grid_options: {columns: full}
+      # --- Azathoth ----------------------------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Azathoth
+            icon: mdi:desktop-tower
+          - type: gauge
+            entity: sensor.azathoth_cpuload
+            name: CPU
+            needle: true
+            severity: {green: 0, yellow: 70, red: 90}
+            grid_options: {columns: 6}
+          - type: gauge
+            entity: sensor.azathoth_gpuload
+            name: GPU
+            needle: true
+            severity: {green: 0, yellow: 70, red: 90}
+            grid_options: {columns: 6}
+            visibility:
+              - condition: state
+                entity: sensor.azathoth_gpuload
+                state_not: unknown
+          - type: tile
+            entity: sensor.azathoth_gpuload
+            name: GPU idle
+            icon: mdi:sleep
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: sensor.azathoth_gpuload
+                state: unknown
+          - type: gauge
+            entity: sensor.azathoth_memoryusage
+            name: Memory
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          # The two GPU values come from PowerShell sensors that call
+          # nvidia-smi: HASS.Agent's own temperature sensor always says 0.
+          - type: gauge
+            entity: sensor.azathoth_gputemp
+            name: GPU temperature
+            min: 20
+            max: 100
+            needle: true
+            severity: {green: 20, yellow: 75, red: 85}
+            grid_options: {columns: 6}
+          # The state of a drive is its label; the numbers are attributes.
+          - type: gauge
+            entity: sensor.azathoth_storage_c
+            attribute: UsedSpacePercentage
+            name: "C: used"
+            unit: "%"
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          - type: gauge
+            entity: sensor.azathoth_storage_d
+            attribute: UsedSpacePercentage
+            name: "D: used"
+            unit: "%"
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          - type: gauge
+            entity: sensor.azathoth_storage_x
+            attribute: UsedSpacePercentage
+            name: "X: used"
+            unit: "%"
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          # The plug is spelled without the second "h" in the FRITZ!Box.
+          - type: gauge
+            entity: sensor.power_azatoth_power
+            name: Power
+            min: 0
+            max: 600
+            needle: true
+            severity: {green: 0, yellow: 350, red: 500}
+            grid_options: {columns: 6}
+          - type: tile
+            entity: sensor.azathoth_gpumemory
+            name: GPU memory
+            icon: mdi:memory
+          - type: tile
+            entity: sensor.azathoth_windowsupdates_software_updates_pending
+            name: Windows updates
+            icon: mdi:microsoft-windows
+          - type: tile
+            entity: sensor.azathoth_windowsupdates_driver_updates_pending
+            name: Driver updates
+            icon: mdi:expansion-card
+          - type: history-graph
+            title: Load, 24 hours
+            hours_to_show: 24
+            min_y_axis: 0
+            max_y_axis: 100
+            entities:
+              - entity: sensor.azathoth_cpuload
+                name: CPU
+              - entity: sensor.azathoth_gpuload
+                name: GPU
+              - entity: sensor.azathoth_memoryusage
+                name: Memory
+            grid_options: {columns: full}
+          - type: history-graph
+            title: GPU temperature, 24 hours
+            hours_to_show: 24
+            min_y_axis: 20
+            max_y_axis: 100
+            entities:
+              - entity: sensor.azathoth_gputemp
+                name: GPU
+            grid_options: {columns: full}
+          - type: history-graph
+            title: Power, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.power_azatoth_power
+                name: Power
+            grid_options: {columns: full}
+      # --- Hastur ------------------------------------------------------------
+      # A laptop without a smart plug, so it has battery values, no power.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Hastur
+            icon: mdi:laptop
+          - type: gauge
+            entity: sensor.hastur_cpuload
+            name: CPU
+            needle: true
+            severity: {green: 0, yellow: 70, red: 90}
+            grid_options: {columns: 6}
+          - type: gauge
+            entity: sensor.hastur_gpuload
+            name: GPU
+            needle: true
+            severity: {green: 0, yellow: 70, red: 90}
+            grid_options: {columns: 6}
+            visibility:
+              - condition: state
+                entity: sensor.hastur_gpuload
+                state_not: unknown
+          - type: tile
+            entity: sensor.hastur_gpuload
+            name: GPU idle
+            icon: mdi:sleep
+            hide_state: true
+            visibility:
+              - condition: state
+                entity: sensor.hastur_gpuload
+                state: unknown
+          - type: gauge
+            entity: sensor.hastur_memoryusage
+            name: Memory
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          - type: gauge
+            entity: sensor.hastur_storage_c
+            attribute: UsedSpacePercentage
+            name: "C: used"
+            unit: "%"
+            needle: true
+            severity: {green: 0, yellow: 80, red: 90}
+            grid_options: {columns: 6}
+          - type: gauge
+            entity: sensor.hastur_battery_charge_remaining_percentage
+            name: Battery
+            needle: true
+            severity: {red: 0, yellow: 15, green: 30}
+            grid_options: {columns: 6}
+          # An integrated AMD GPU, which nvidia-smi does not know: memory from
+          # Windows' performance counters, temperature from Libre Hardware
+          # Monitor on the laptop, which only offers "GPU VR SoC". Tiles, as
+          # both can be "unknown".
+          - type: tile
+            entity: sensor.hastur_gputemp
+            name: GPU temperature
+          - type: tile
+            entity: sensor.hastur_gpumemory
+            name: GPU memory
+            icon: mdi:memory
+          - type: tile
+            entity: sensor.hastur_battery_powerline_status
+            name: Mains power
+            icon: mdi:power-plug
+          - type: tile
+            entity: sensor.hastur_windowsupdates_software_updates_pending
+            name: Windows updates
+            icon: mdi:microsoft-windows
+          - type: tile
+            entity: sensor.hastur_windowsupdates_driver_updates_pending
+            name: Driver updates
+            icon: mdi:expansion-card
+          - type: history-graph
+            title: Load, 24 hours
+            hours_to_show: 24
+            min_y_axis: 0
+            max_y_axis: 100
+            entities:
+              - entity: sensor.hastur_cpuload
+                name: CPU
+              - entity: sensor.hastur_gpuload
+                name: GPU
+              - entity: sensor.hastur_memoryusage
+                name: Memory
+            grid_options: {columns: full}
+          - type: history-graph
+            title: Battery, 24 hours
+            hours_to_show: 24
+            min_y_axis: 0
+            max_y_axis: 100
+            entities:
+              - entity: sensor.hastur_battery_charge_remaining_percentage
+                name: Battery
+            grid_options: {columns: full}
