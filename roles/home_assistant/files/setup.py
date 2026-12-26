@@ -26,6 +26,8 @@ CONNECT_ATTEMPTS = 3
 CONNECT_DELAY = 10
 # After a restart was asked for, the old process still answers for a moment.
 RESTART_DELAY = 20
+# In a dashboard: what the entity IDs of its device start with.
+PLACEHOLDER = "@PRINTER@"
 
 
 class SetupError(Exception):
@@ -300,6 +302,56 @@ class HomeAssistant:
             self.changes.append(f"{item['full_name']} installed")
         self.restart_needed = not self.check
 
+    async def entity_prefixes(self, device):
+        """Return what the entity IDs of each matching device start with."""
+        devices = {
+            item["id"]
+            for item in await self.command("config/device_registry/list")
+            if item["model"] == device["model"]
+        }
+        before, after = device["entity"].split(PLACEHOLDER)
+        return [
+            entity["entity_id"].removeprefix(before).removesuffix(after)
+            for entity in await self.command("config/entity_registry/list")
+            if entity["platform"] == device["integration"]
+            and entity["device_id"] in devices
+            and entity["entity_id"].startswith(before)
+            and entity["entity_id"].endswith(after)
+        ]
+
+    async def add_dashboard(self, dashboard):
+        """Create a dashboard, unless there is one at its address."""
+        url_path = dashboard["url_path"]
+        existing = await self.command("lovelace/dashboards/list")
+        if any(item["url_path"] == url_path for item in existing):
+            return
+        device = dashboard["device"]
+        prefixes = await self.entity_prefixes(device)
+        if len(prefixes) != 1:
+            self.notes.append(
+                f"dashboard {url_path} not created: it needs one {device['model']} of the"
+                f" integration {device['integration']}, found {len(prefixes)}"
+            )
+            return
+        config = json.loads(json.dumps(dashboard["config"]).replace(PLACEHOLDER, prefixes[0]))
+        if not self.check:
+            created = await self.command(
+                "lovelace/dashboards/create",
+                url_path=url_path,
+                title=dashboard["title"],
+                icon=dashboard["icon"],
+                mode="storage",
+                show_in_sidebar=True,
+                require_admin=False,
+            )
+            try:
+                await self.command("lovelace/config/save", url_path=url_path, config=config)
+            except SetupError:
+                # Left empty, it would count as there on the next run.
+                await self.command("lovelace/dashboards/delete", dashboard_id=created["id"])
+                raise
+        self.changes.append(f"dashboard {url_path} created")
+
     async def restart(self):
         """Restart Home Assistant, which loads newly installed integrations."""
         # It is often gone before it answers.
@@ -349,6 +401,8 @@ class HomeAssistant:
                 await self.add_integration(domain, answers)
             if self.settings["disable_bluetooth"]:
                 await self.disable_bluetooth(wait=first_start)
+            for dashboard in self.settings["dashboards"]:
+                await self.add_dashboard(dashboard)
             await self.install_from_marketplace(self.settings["marketplace"], first_start)
             if self.restart_needed:
                 await self.restart()

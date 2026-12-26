@@ -43,6 +43,10 @@ home_assistant_mcp_server: true
 # then Home Assistant restarts; updates are made in the UI.
 home_assistant_marketplace: []
 
+# Dashboards to create if missing, by the name of their file in
+# files/dashboards/, without ".yaml". One that is there is never changed.
+home_assistant_dashboards: []
+
 # AVM FRITZ!SmartHome: a FRITZ!Box user with the "Smart Home" permission.
 # Without a password the integration is left to the UI.
 home_assistant_fritzbox_url: http://fritz.box

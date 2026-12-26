@@ -640,6 +640,19 @@ restarts Home Assistant; updates are made in the UI, and removing an entry
 from the list does not uninstall it. A printer is then added under _Settings →
 Devices & services → Add integration → Bambu Lab_.
 
+[#dashboards]
+*Dashboards.* `home_assistant_dashboards` lists dashboards to create, by the
+name of their file in `roles/home_assistant/files/dashboards/`; here `bambu-a1`
+for a Bambu Lab A1 with an AMS Lite. The playbook creates one only if there is
+none at its address (`/bambu-a1`) and never changes it afterwards, so edits in
+the UI stay. Changes to the file reach Home Assistant only when the dashboard
+is created again: delete it under _Settings → Dashboards_ and run
+`invoke run-playbook --playbook playbooks/home_assistant.yml`. Edits made in
+the UI are lost then. The printer has to be added first; until then the
+playbook skips the dashboard and says so. Entity IDs hold the printer's serial
+number, so the file has the placeholder `@PRINTER@` and the playbook looks the
+rest up in Home Assistant.
+
 [#mcp-server]
 *MCP server.* AI assistants reach Home Assistant at
 `http://yogsothoth.local:8123/api/mcp` (streamable HTTP) with an access

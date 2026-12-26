@@ -1,0 +1,245 @@
+---
+# Dashboard for a Bambu Lab A1 with an AMS Lite, from the entities of the
+# Marketplace integration greghesp/ha-bambulab. files/setup.py creates it.
+#
+# @PRINTER@ stands for what the printer's entity IDs start with, which holds
+# its serial number: setup.py looks it up in Home Assistant.
+url_path: bambu-a1
+title: Bambu Lab A1
+icon: mdi:printer-3d
+# The device whose entity IDs are looked up, and one of its entities.
+device:
+  integration: bambu_lab
+  model: A1
+  entity: sensor.@PRINTER@_print_progress
+config:
+  title: Bambu Lab A1
+  views:
+    - title: A1
+      path: a1
+      icon: mdi:printer-3d
+      type: sections
+      max_columns: 3
+      badges:
+        - type: entity
+          entity: binary_sensor.@PRINTER@_online
+          name: Printer
+          show_name: true
+        - type: entity
+          entity: sensor.@PRINTER@_print_status
+          name: Status
+          show_name: true
+        - type: entity
+          entity: binary_sensor.@PRINTER@_hms_errors
+          name: Warnings
+          show_name: true
+        - type: entity
+          entity: binary_sensor.@PRINTER@_print_error
+          name: Print error
+          show_name: true
+      sections:
+        - type: grid
+          cards:
+            - type: heading
+              heading: Current print
+              icon: mdi:printer-3d-nozzle
+            - type: picture-entity
+              entity: camera.@PRINTER@_camera
+              camera_view: live
+              show_name: false
+              show_state: false
+              grid_options:
+                columns: full
+            - type: tile
+              entity: sensor.@PRINTER@_task_name
+              name: Job
+              grid_options:
+                columns: full
+            - type: gauge
+              entity: sensor.@PRINTER@_print_progress
+              name: Progress
+              min: 0
+              max: 100
+              grid_options:
+                columns: 6
+            - type: picture-entity
+              entity: image.@PRINTER@_cover_image
+              show_name: false
+              show_state: false
+              grid_options:
+                columns: 6
+            - type: tile
+              entity: sensor.@PRINTER@_current_layer
+              name: Layer
+            - type: tile
+              entity: sensor.@PRINTER@_total_layer_count
+              name: Total layers
+            - type: tile
+              entity: sensor.@PRINTER@_remaining_time
+              name: Remaining
+            - type: tile
+              entity: sensor.@PRINTER@_end_time
+              name: End time
+            - type: tile
+              entity: sensor.@PRINTER@_print_weight
+              name: Filament weight
+            - type: tile
+              entity: sensor.@PRINTER@_print_length
+              name: Filament length
+
+        - type: grid
+          cards:
+            - type: heading
+              heading: Calibration
+              icon: mdi:tune-vertical
+            - type: tile
+              entity: sensor.@PRINTER@_current_stage
+              name: Current stage
+              grid_options:
+                columns: full
+            - type: markdown
+              title: Flow dynamics (K)
+              content: |
+                | Slot | Filament | K |
+                |:--|:--|--:|
+                {% for n in range(1, 5) -%}
+                {% set e = 'sensor.@PRINTER@_ams_1_tray_' ~ n -%}
+                {% set k = state_attr(e, 'k_value') -%}
+                | {{ n }}{{ ' (active)' if state_attr(e, 'active') }} |
+                {{- ' ' ~ states(e) }} |
+                {{- ' ' ~ ('%.3f' | format(k) if k is number else '–') }} |
+                {% endfor %}
+            - type: markdown
+              title: Stages planned for this print
+              content: |
+                {% set s = 'sensor.@PRINTER@_current_stage' -%}
+                {% for p in state_attr(s, 'planned_stages') or [] -%}
+                {% if p == 'sweeping_xy_mech_mode' -%}
+                - **Vibration compensation**
+                {% else -%}
+                - {{ p | replace('_', ' ') | capitalize }}
+                {% endif -%}
+                {% else -%}
+                None reported.
+                {% endfor %}
+            - type: heading
+              heading: Warnings
+              icon: mdi:alert-outline
+            - type: markdown
+              content: |
+                {% set h = 'binary_sensor.@PRINTER@_hms_errors' -%}
+                {% set p = 'binary_sensor.@PRINTER@_print_error' -%}
+                {% set count = state_attr(h, 'Count') | int(0) -%}
+                {% if states(h) in ['unavailable', 'unknown'] -%}
+                Printer data is unavailable.
+                {% elif count == 0 and not is_state(p, 'on') -%}
+                No active warnings.
+                {% endif -%}
+                {% for n in range(1, count + 1) -%}
+                - **{{ state_attr(h, n ~ '-Severity') }}:**
+                {{- ' ' ~ state_attr(h, n ~ '-Error') }}
+                ([{{ state_attr(h, n ~ '-Code') }}]({{
+                state_attr(h, n ~ '-Wiki') }}))
+                {% endfor -%}
+                {% if is_state(p, 'on') -%}
+                - **Print error:** {{ state_attr(p, 'error') }}
+                ({{ state_attr(p, 'code') }})
+                {% endif %}
+
+        - type: grid
+          cards:
+            - type: heading
+              heading: Temperatures and fans
+              icon: mdi:thermometer
+            - type: tile
+              entity: sensor.@PRINTER@_nozzle_temperature
+              name: Nozzle
+            - type: tile
+              entity: sensor.@PRINTER@_nozzle_target_temperature
+              name: Nozzle target
+            - type: tile
+              entity: sensor.@PRINTER@_bed_temperature
+              name: Bed
+            - type: tile
+              entity: sensor.@PRINTER@_bed_target_temperature
+              name: Bed target
+            - type: tile
+              entity: sensor.@PRINTER@_part_fan_speed
+              name: Part fan
+            - type: tile
+              entity: sensor.@PRINTER@_heatbreak_fan_speed
+              name: Heatbreak fan
+            - type: history-graph
+              hours_to_show: 6
+              entities:
+                - entity: sensor.@PRINTER@_nozzle_temperature
+                  name: Nozzle
+                - entity: sensor.@PRINTER@_bed_temperature
+                  name: Bed
+              grid_options:
+                columns: full
+            - type: heading
+              heading: Controls
+              icon: mdi:gesture-tap-button
+            - type: tile
+              entity: button.@PRINTER@_pause
+              name: Pause
+              hide_state: true
+              tap_action: &pause
+                action: perform-action
+                perform_action: button.press
+                target:
+                  entity_id: button.@PRINTER@_pause
+                confirmation:
+                  text: Pause the print?
+              icon_tap_action: *pause
+            - type: tile
+              entity: button.@PRINTER@_resume
+              name: Resume
+              hide_state: true
+              tap_action: &resume
+                action: perform-action
+                perform_action: button.press
+                target:
+                  entity_id: button.@PRINTER@_resume
+                confirmation:
+                  text: Resume the print?
+              icon_tap_action: *resume
+            - type: tile
+              entity: button.@PRINTER@_stop
+              name: Stop
+              color: red
+              hide_state: true
+              tap_action: &stop
+                action: perform-action
+                perform_action: button.press
+                target:
+                  entity_id: button.@PRINTER@_stop
+                confirmation:
+                  text: Stop the print? It cannot be resumed.
+              icon_tap_action: *stop
+            - type: tile
+              entity: light.@PRINTER@_chamber_light
+              name: Light
+            - type: tile
+              entity: select.@PRINTER@_printing_speed
+              name: Speed
+              grid_options:
+                columns: full
+              features:
+                - type: select-options
+            - type: heading
+              heading: Printer
+              icon: mdi:information-outline
+            - type: tile
+              entity: sensor.@PRINTER@_total_usage
+              name: Total usage
+            - type: tile
+              entity: sensor.@PRINTER@_wi_fi_signal
+              name: Wi-Fi
+            - type: tile
+              entity: sensor.@PRINTER@_sd_card_status
+              name: SD card
+            - type: tile
+              entity: update.@PRINTER@_firmware_update
+              name: Firmware

@@ -94,6 +94,23 @@ The playbook SHALL install the integrations listed in `home_assistant_marketplac
 - **WHEN** the owner has not accepted the warning
 - **THEN** nothing is installed and the playbook says what to do
 
+### Requirement: Dashboards created from the repository
+The playbook SHALL create the dashboards listed in `home_assistant_dashboards` that are missing, through Home Assistant's API. It SHALL NOT change or remove a dashboard that exists, and the repository SHALL NOT hold a device's serial number.
+
+#### Scenario: Dashboard missing
+- **GIVEN** the printer has been added to Home Assistant
+- **WHEN** the playbook runs and there is no dashboard at the configured address
+- **THEN** the dashboard is created with that printer's entities
+
+#### Scenario: Dashboard edited in the UI
+- **GIVEN** the dashboard exists and was edited
+- **WHEN** the playbook runs again
+- **THEN** it is unchanged
+
+#### Scenario: No printer yet
+- **WHEN** the printer has not been added to Home Assistant
+- **THEN** the dashboard is skipped, the playbook says why, and the run succeeds
+
 ### Requirement: Least host access
 The container SHALL NOT run privileged and SHALL NOT be given access to host devices, the host's D-Bus or the Bluetooth adapter; the Bluetooth adapter belongs to the audio player.
 
