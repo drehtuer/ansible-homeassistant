@@ -4,7 +4,7 @@
 # (https://github.com/drehtuer/BuildContainers) plus keepassxc-cli, which
 # reads and writes the KeePass database with this repository's secrets.
 # Ansible and the linters come from uv.lock. Renovate moves the digest.
-FROM ghcr.io/drehtuer/ansible:latest@sha256:70373a5f9c612935e54279496cd10bdece5b6e72fd9fe097284099ed2d680afc
+FROM ghcr.io/drehtuer/ansible:latest@sha256:91606baccfb7084aadcfc6ab41d01ab090132c12c7c3d1fbf990f9baa4370ab1
 
 USER root
 ARG DEBIAN_FRONTEND=noninteractive
