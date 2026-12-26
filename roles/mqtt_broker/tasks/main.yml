@@ -4,7 +4,24 @@
 # Layout (README.adoc, "MQTT broker"):
 #   /srv/mosquitto/compose.yaml           the Compose project
 #   /srv/mosquitto/config/mosquitto.conf  the broker's configuration
+#   /srv/mosquitto/config/passwd          logins of the network's devices
+#   /srv/mosquitto/config/acl             the topics each of them may use
 #   /srv/mosquitto/data/                  persisted retained messages
+
+# A name goes into file formats and topics, where e.g. "+" or ":" has a
+# meaning of its own.
+- name: Check the clients' names
+  vars:
+    mqtt_broker_names: >-
+      {{ mqtt_broker_clients | map(attribute='name') | list }}
+  ansible.builtin.assert:
+    that:
+      - mqtt_broker_names | reject('match', '^[A-Za-z0-9_-]+$') | length == 0
+      - mqtt_broker_names | unique | length == mqtt_broker_names | length
+    fail_msg: >-
+      Names in mqtt_broker_clients must be unique and consist of letters,
+      digits, "_" and "-".
+    quiet: true
 
 - name: Create the broker's directories
   ansible.builtin.file:
@@ -27,6 +44,22 @@
     owner: "1883"
     group: "1883"
     mode: "0750"
+
+# Readable for Mosquitto's user only. Written without clients too, so that
+# removing the last one also removes its login. no_log: the diff of passwd
+# would show the hashes.
+- name: Write the clients' logins and topics
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ mqtt_broker_dir }}/config/{{ item }}"
+    owner: "1883"
+    group: "1883"
+    mode: "0600"
+  loop:
+    - passwd
+    - acl
+  no_log: "{{ item == 'passwd' }}"
+  notify: Restart the MQTT broker
 
 - name: Configure the broker
   ansible.builtin.template:

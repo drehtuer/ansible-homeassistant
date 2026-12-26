@@ -9,7 +9,7 @@ services:
   mosquitto:
     image: {{ mqtt_broker_image }}
     container_name: mosquitto
-    # The listener binds the host's loopback directly (mosquitto.conf): no
+    # The listeners bind the host's addresses directly (mosquitto.conf): no
     # published ports, no Docker proxy, no iptables rules.
     network_mode: host
     restart: unless-stopped

@@ -14,8 +14,8 @@ without giving the container access to the host or storing SSH keys.
 - Home Assistant runs as a Docker container (Home Assistant "Container"
   installation) with host networking, reachable from the LAN on port 8123.
   Its configuration directory lives on the host's USB disk.
-- A Mosquitto MQTT broker runs as a second container, reachable only from
-  the host itself (loopback), with no credentials.
+- A Mosquitto MQTT broker runs as a second container: on loopback without
+  credentials, and on the home network for devices with a login.
 - Both container images are pinned by digest; updates arrive as repository
   changes.
 - Home Assistant does not use the Pi's Bluetooth adapter; the audio change

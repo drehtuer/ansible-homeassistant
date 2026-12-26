@@ -11,6 +11,8 @@
 - [x] 2.2 Verify from another LAN device that port 1883 on the Pi refuses connections
 - [x] 2.3 Restart the broker container and verify the retained `test` message is still delivered; then clear it
 - [x] 2.4 Add `playbooks/mqtt_broker.yml` and a `README.adoc` section on the broker (address, no credentials, loopback only); verify `invoke lint` passes and the document renders without warnings
+- [x] 2.5 Add the network listener with logins and topic limits (`mqtt_broker_clients`); verify in a throwaway container of the pinned image that anonymous and wrong logins are refused, foreign topics are rejected, and loopback clients still need no login
+- [ ] 2.6 Deploy it to the Pi and verify a PC's HASS.Agent sensors appear in Home Assistant
 
 ## 3. Home Assistant
 
