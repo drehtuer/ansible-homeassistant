@@ -26,6 +26,7 @@
 - [x] 3.8 Mount `/srv/homeassistant/media` at `/media`; verify on the Pi that a file written there survives recreating the container
 - [ ] 3.9 Create the dashboards in `home_assistant_dashboards`; verify on a throwaway container that each is created once and a second run keeps an edited dashboard, and on the Pi that _Power_ shows its graphs and that a run with the dashboards there reports `changed=0`
 - [x] 3.10 Configure the energy dashboard from `home_assistant_electricity`; verify on a throwaway container that the result equals the settings on the Pi and that a second run keeps a changed price
+- [ ] 3.11 Turn on automatic backups (`home_assistant_backup_*`); verify on throwaway containers with a Nextcloud that a backup reaches both places, a second run changes nothing and a restore brings back the owner and a dashboard, and on the Pi that the next `celaeno` copy holds a backup
 
 ## 4. Integration on the Pi
 

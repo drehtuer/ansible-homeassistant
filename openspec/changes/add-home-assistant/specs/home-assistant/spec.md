@@ -127,6 +127,18 @@ The playbook SHALL create the dashboards listed in `home_assistant_dashboards` t
 - **WHEN** the printer has not been added to Home Assistant
 - **THEN** the dashboard is skipped, the playbook says why, and the run succeeds
 
+### Requirement: Automatic backups
+When a backup key, a WebDAV address and its password are configured and Home Assistant has no automatic backups set up, the playbook SHALL turn on daily encrypted backups, with history, to the Pi and to the WebDAV server. It SHALL NOT change automatic backups that are set up, and SHALL NOT print the key.
+
+#### Scenario: Backups not set up
+- **WHEN** the playbook runs with all three values configured
+- **THEN** a daily backup is scheduled and is stored in both places
+
+#### Scenario: Backups set up before
+- **GIVEN** automatic backups are set up
+- **WHEN** the playbook runs again
+- **THEN** their settings are unchanged, the run reports `changed=0`, and a key that differs from the configured one is reported
+
 ### Requirement: Least host access
 The container SHALL NOT run privileged and SHALL NOT be given access to host devices, the host's D-Bus or the Bluetooth adapter; the Bluetooth adapter belongs to the audio player.
 

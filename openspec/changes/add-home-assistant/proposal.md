@@ -25,8 +25,8 @@ without giving the container access to the host or storing SSH keys.
   Bluetooth disabled. `README.adoc` documents what stays in the UI: Philips
   Hue, whose bridge needs a button press, and everything after that.
 - Requires `add-base-system` (Docker, provisioning guards).
-- Backups of the Home Assistant configuration are out of scope: a later
-  change, once Home Assistant and the audio player work.
+- Automatic encrypted backups of the Home Assistant configuration, on the Pi
+  and on a WebDAV server, once a key and the server's login are vaulted.
 
 ## Capabilities
 
