@@ -42,7 +42,7 @@ def attached(*cmd: str) -> None:
 def collections(c: Context) -> None:
     """Install the Ansible collections pinned in requirements.yml.
 
-    Into .ansible/collections, the only collection path ansible.cfg names.
+    From GitHub into .ansible/collections, the only collection path ansible.cfg names.
     A collection already there at the pinned version is left alone, so this
     is cheap to run before every task that needs one.
     """

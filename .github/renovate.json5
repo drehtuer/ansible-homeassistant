@@ -9,7 +9,8 @@
 //     moves the submodule; review it and run the playbooks with
 //     `--check` before merging.
 //   * The Python toolchain in pyproject.toml + uv.lock.
-//   * The Ansible collections in requirements.yml (built-in manager).
+//   * The Ansible collections in requirements.yml, by the tags of
+//     their GitHub repositories (built-in manager).
 //   * The container images in the roles' defaults/main.yml: a variable
 //     below a `# renovate: datasource=docker` comment holding
 //     `<image>:<tag>@sha256:<digest>`. Version and digest are updated
