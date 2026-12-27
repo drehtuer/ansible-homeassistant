@@ -1,11 +1,23 @@
 ---
-# Ansible collections the playbooks use, pinned to one version each.
+# Ansible collections the playbooks use, pinned to one version each and
+# fetched from their GitHub repositories, not from galaxy.ansible.com.
 # `uv run invoke collections` installs them into .ansible/collections
 # (ansible.cfg, collections_path); `invoke lint` and `invoke run-playbook`
 # do that first, so CI and a fresh clone need no extra step. Renovate opens
 # a pull request for a new release.
+#
+# List every dependency of a collection here too: ansible-galaxy looks up
+# one that is missing on galaxy.ansible.com.
 collections:
   # docker_compose_v2, which deploys the Compose projects of the
   # mqtt_broker and home_assistant roles.
   - name: community.docker
+    source: https://github.com/ansible-collections/community.docker.git
+    type: git
     version: 5.4.2
+  # Dependency of community.docker.
+  # yamllint disable rule:line-length
+  - name: community.library_inventory_filtering_v1
+    source: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5
