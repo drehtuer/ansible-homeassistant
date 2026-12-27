@@ -22,6 +22,15 @@ home_assistant_owner_username: drehtuer
 home_assistant_marketplace:
   - greghesp/ha-bambulab
 
+# Created if missing, never changed afterwards (README.adoc, "Dashboards").
+home_assistant_dashboards:
+  - url_path: home-climate
+    title: Climate
+    icon: mdi:home-thermometer
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/climate.yaml')
+         | from_yaml }}
+
 home_assistant_owner_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256
   61653837326165376130626165663933383238363838363333633236303337373230633737383335
