@@ -1,0 +1,8 @@
+---
+# The clients that have a password. Only these get a login, and without any
+# the broker stays on the loopback address.
+mqtt_broker_active_clients: >-
+  {{ mqtt_broker_clients
+     | rejectattr('password', 'undefined')
+     | rejectattr('password', 'equalto', '')
+     | list }}

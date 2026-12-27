@@ -2,6 +2,8 @@
 # Dashboard "Lights": brightness and colour temperature per room, the scenes
 # and one button for everything. The bedroom's and bathroom's single bulbs
 # show only while they are unavailable: the Hue room still says "on" then.
+# @PRINTER@ stands for what the printer's entity IDs start with, which holds
+# its serial number; the playbook fills it in.
 views:
   - title: Lights
     path: lights
@@ -159,7 +161,7 @@ views:
             heading_style: title
             icon: mdi:printer-3d
           - type: tile
-            entity: light.a1_03900d690533158_chamber_light
+            entity: light.@PRINTER@_chamber_light
             name: Chamber light
             grid_options:
               columns: 12

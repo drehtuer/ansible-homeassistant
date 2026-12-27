@@ -250,16 +250,21 @@ def repository_secrets(
     library: VaultLib, root: Path = ROOT
 ) -> tuple[dict[str, str], dict[str, bytes]]:
     """Decrypt every inline value and every vaulted file."""
-    listed = (
-        subprocess.run(
-            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-            cwd=root,
-            capture_output=True,
-            check=True,
-        )
-        .stdout.decode()
-        .split("\0")
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+        capture_output=True,
+        check=False,
     )
+    if result.returncode != 0:
+        detail = result.stderr.decode(errors="replace").strip()
+        raise SecretsError(
+            f"git cannot list the repository's files: {detail}\n"
+            "In a git worktree the Dev Container needs the main checkout's .git mounted; "
+            'see README.adoc, "Secrets". A value already written to a file is kept: '
+            "run `invoke keepass-sync` afterwards."
+        )
+    listed = result.stdout.decode().split("\0")
     values: dict[str, str] = {}
     files: dict[str, bytes] = {}
     for name in sorted(set(filter(None, listed))):

@@ -52,6 +52,9 @@ home_assistant_electricity: {}
 # Dashboards to create if missing; one that is there stays as the UI left it.
 # Each has a url_path (with a hyphen, Home Assistant insists), title, icon
 # and config, the dashboard's content.
+# An optional device (integration, model and one entity) is looked up in Home
+# Assistant to replace @PRINTER@ in config, as entity IDs can hold a serial
+# number.
 home_assistant_dashboards: []
 
 # AVM FRITZ!SmartHome: a FRITZ!Box user with the "Smart Home" permission.
