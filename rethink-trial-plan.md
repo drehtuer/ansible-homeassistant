@@ -166,8 +166,9 @@ time. In standby, programme time and wash count equal ThinQ's.
   made for rethink `0.1.6`.
 - Tested with this washer's packets for five programmes, and with one full wash
   of the related model. rethink's 1511 tests pass.
-- It only reads. Start, pause and power are left out, because no command has been
-  tried on this model.
+- It only reads. The one message it sends is the status query on connecting, the
+  same one that LG's cloud and rethink's other washer drivers send. Start, pause
+  and power are left out, because none of them has been tried on this model.
 - On the Pi, two files in `/srv/rethink/driver` are mounted over those of the
   official image. They belong to `0.1.6`: rebuild or remove them before changing
   the image. `compose.yaml.before-driver` is the version without them.

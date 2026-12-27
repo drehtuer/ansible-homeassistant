@@ -59,7 +59,7 @@ index 0000000..d0a6f87
 +// F_R7_D___W.A__QEUK — LG V4WD85* washer/dryer (EU), deviceType 201.
 +// The 30-byte record of F_R7_Y___W.A__QEUK as mapped in anszom/rethink#313, plus the drying mode.
 +// It differs from F_C__Y___W.A__QEUK in the position of the course and the remote start flag.
-+// Read-only: no command has been tried on this model.
++// Read-only: start() sends the family-wide status query (0xF0ED), and there are no actuating commands (0xF0E5).
 +export default class Device extends AABBDevice {
 +    // Tracks the last status byte from 0xEC/0xEB so the 0xD8 handler can
 +    // suppress spurious door_lock=OFF messages during active-cycle states.
