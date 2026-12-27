@@ -95,6 +95,12 @@ home_assistant_dashboards:
     config: >-
       {{ lookup('ansible.builtin.file', 'dashboards/bambu-a1.yaml')
          | from_yaml }}
+  - url_path: home-maintenance
+    title: Maintenance
+    icon: mdi:wrench-check
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/maintenance.yaml')
+         | from_yaml }}
 
 home_assistant_owner_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256

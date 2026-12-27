@@ -1,0 +1,172 @@
+---
+# A template reads better unwrapped.
+# yamllint disable rule:line-length
+
+# What needs attention, and only that: one markdown card whose template looks
+# for batteries, updates and problem sensors by itself, so new devices need no
+# change here. Being one template, "all fine" cannot disagree with the list.
+# The limits are at its top. The printer's names contain its serial number;
+# the template cuts it out.
+views:
+  - title: Maintenance
+    path: maintenance
+    icon: mdi:wrench-check
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Needs attention
+            icon: mdi:wrench-check
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |
+              {%- set battery_low = 20 -%}
+              {%- set washes_max = 30 -%}
+              {%- set backup_days = 8 -%}
+              {%- set log_hours = 24 -%}
+              {%- set no_value = ['unknown', 'unavailable'] -%}
+
+              {#- Players and phones come and go; Hue lamps are off at the wall. -#}
+              {%- set may_be_away = integration_entities('mobile_app')
+                    + integration_entities('dlna_dmr')
+                    + integration_entities('openhome')
+                    + (integration_entities('hue') | select('match', 'light\\.') | list) -%}
+              {%- set phone = integration_entities('mobile_app') -%}
+
+              {%- macro label(entity) -%}
+                {{ entity.name | regex_replace('_[0-9A-Z]{15}', '') }}
+              {%- endmacro -%}
+
+              {%- set found = namespace(problems=[], batteries=[], updates=[],
+                    backup=[], washer=[], log=[], devices=[], seen=[]) -%}
+
+              {#- Problem sensors: printer, washer, the Pi's power supply. -#}
+              {%- for s in states.binary_sensor
+                    if s.state == 'on' and s.attributes.get('device_class') == 'problem' -%}
+                {%- set details = namespace(texts=[]) -%}
+                {%- for key, value in s.attributes.items()
+                      if key == 'error' or key is match('\\d+-Error$') -%}
+                  {%- set details.texts = details.texts + [value | string] -%}
+                {%- endfor -%}
+                {%- if s.entity_id == 'binary_sensor.lg_washer_error' -%}
+                  {%- set details.texts = [states('sensor.lg_washer_error_message')] -%}
+                {%- endif -%}
+                {%- set found.problems = found.problems + ['**' ~ label(s) ~ '**'
+                      ~ (': ' ~ details.texts | join('; ') if details.texts else '')] -%}
+              {%- endfor -%}
+
+              {#- Batteries, the emptiest first. -#}
+              {%- set levels = namespace(all=[]) -%}
+              {%- for s in states.sensor
+                    if s.attributes.get('device_class') == 'battery'
+                    and s.entity_id not in phone and is_number(s.state) -%}
+                {%- set levels.all = levels.all + [{'name': label(s) | regex_replace(' Battery$', ''), 'level': s.state | float}] -%}
+              {%- endfor -%}
+              {%- for b in levels.all | sort(attribute='level') if b.level <= battery_low -%}
+                {%- set found.batteries = found.batteries
+                      + ['**' ~ b.name ~ '**: ' ~ b.level | round(0) | int ~ ' %'] -%}
+              {%- endfor -%}
+              {%- for s in states.binary_sensor
+                    if s.state == 'on' and s.attributes.get('device_class') == 'battery'
+                    and s.entity_id not in phone -%}
+                {%- set found.batteries = found.batteries + ['**' ~ label(s) ~ '**: low'] -%}
+              {%- endfor -%}
+
+              {%- for s in states.update if s.state == 'on' -%}
+                {%- set found.updates = found.updates
+                      + ['**' ~ (s.attributes.get('title') or label(s)) ~ '**: '
+                         ~ s.attributes.get('installed_version') ~ ' → '
+                         ~ s.attributes.get('latest_version')] -%}
+              {%- endfor -%}
+
+              {%- set last = as_datetime(states('sensor.backup_last_successful_automatic_backup'), none) -%}
+              {%- set tried = as_datetime(states('sensor.backup_last_attempted_automatic_backup'), none) -%}
+              {%- set next = as_datetime(states('sensor.backup_next_scheduled_automatic_backup'), none) -%}
+              {%- if last is none -%}
+                {%- set found.backup = found.backup + ['No successful automatic backup is recorded'] -%}
+              {%- elif now() - last > timedelta(days=backup_days) -%}
+                {%- set found.backup = found.backup
+                      + ['The last successful automatic backup is ' ~ time_since(last) ~ ' old'] -%}
+              {%- endif -%}
+              {%- if tried is not none and (last is none or tried - last > timedelta(hours=1)) -%}
+                {%- set found.backup = found.backup
+                      + ['The last attempt, ' ~ time_since(tried) ~ ' ago, did not succeed'] -%}
+              {%- endif -%}
+              {%- if next is none -%}
+                {%- set found.backup = found.backup + ['No automatic backup is scheduled'] -%}
+              {%- endif -%}
+
+              {%- set washes = states('sensor.lg_washer_washes_since_drum_clean') -%}
+              {%- if is_number(washes) and washes | int >= washes_max -%}
+                {%- set found.washer = [washes ~ ' washes since the last drum clean'] -%}
+              {%- endif -%}
+
+              {#- The agent keeps the latest errors; one line per unit, with its newest. -#}
+              {%- set kept = state_attr('sensor.yogsothoth_journal_errors', 'recent') or [] -%}
+              {%- set errors = namespace(new=[]) -%}
+              {%- for e in kept -%}
+                {%- set time = as_datetime(e.time, none) -%}
+                {%- if time is not none and now() - time < timedelta(hours=log_hours) -%}
+                  {%- set errors.new = errors.new + [e] -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {%- for unit in errors.new | map(attribute='unit') | unique -%}
+                {%- set own = errors.new | selectattr('unit', 'eq', unit) | list -%}
+                {%- set found.log = found.log + ['**' ~ unit ~ '**: ' ~ own | count
+                      ~ ', latest `' ~ own[0].msg | replace('`', '\'') ~ '`'] -%}
+              {%- endfor -%}
+
+              {#- A device is out of reach when none of its entities is available. PCs
+                  with HASS.Agent are left out: they are often switched off. -#}
+              {%- for s in states if s.state == 'unavailable' and s.entity_id not in may_be_away -%}
+                {%- set device = device_id(s.entity_id) -%}
+                {%- if device and device not in found.seen -%}
+                  {%- set found.seen = found.seen + [device] -%}
+                  {%- if device_attr(device, 'manufacturer') != 'HASS.Agent Team'
+                        and device_entities(device) | reject('is_state', 'unavailable') | list | count == 0 -%}
+                    {%- set found.devices = found.devices
+                          + ['**' ~ device_name(device) | regex_replace('_[0-9A-Z]{15}', '') ~ '**'] -%}
+                  {%- endif -%}
+                {%- endif -%}
+              {%- endfor -%}
+
+              {%- macro group(type, title, items, hint='') -%}
+              {%- if items %}
+              <ha-alert alert-type="{{ type }}" title="{{ title }}">
+
+              {% for item in items %}
+              - {{ item }}
+              {% endfor %}
+
+              {{ hint }}
+
+              </ha-alert>
+
+              {% endif -%}
+              {%- endmacro -%}
+
+              {{ group('error', 'Problems', found.problems) }}
+              {{ group('error', 'Devices out of reach', found.devices) }}
+              {{ group('error', 'Batteries to replace', found.batteries) }}
+              {{ group('error', 'Backups', found.backup,
+                       '[Backup settings](/config/backup)') }}
+              {{ group('warning', 'Washer', found.washer, 'Run the drum clean programme.') }}
+              {{ group('warning', 'Errors in the Pi\'s journal, last ' ~ log_hours ~ ' hours',
+                       found.log,
+                       'Only the latest ' ~ kept | count ~ ' are kept; there may be more.'
+                       if kept | count == errors.new | count else '') }}
+              {{ group('info', 'Updates', found.updates, '[Update settings](/config/updates)') }}
+
+              {%- if not (found.problems or found.devices or found.batteries or found.backup
+                          or found.washer or found.log or found.updates) %}
+              <ha-alert alert-type="success" title="All fine">Nothing needs attention.</ha-alert>
+              {% endif %}
+
+              {% set updates = states.update | rejectattr('state', 'in', no_value) | list | count -%}
+              Checked: {{ levels.all | count }} batteries, {{ updates }} update sources, backups, washer
+              {%- if is_number(washes) %} (drum clean due after {{ washes_max }} washes, now {{ washes }}){% endif -%}
+              , printer, the Pi and unreachable devices.
