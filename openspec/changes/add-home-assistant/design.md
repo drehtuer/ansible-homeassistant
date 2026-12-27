@@ -98,6 +98,10 @@ the host needs no package; the settings go through stdin. It only adds what is
 missing, and logs out at the end. Philips Hue is left to the UI: someone has
 to press the bridge's button.
 
+The energy dashboard is set up only while it is not configured. Each plug is a
+grid connection of its own, because Home Assistant attaches prices to those
+and not to devices.
+
 The API's setup dialogs are not a stable interface: an update of Home
 Assistant can add a required field. The run then fails naming the field, and
 Home Assistant keeps running. Alternative considered: writing `.storage`

@@ -43,6 +43,12 @@ home_assistant_mcp_server: true
 # then Home Assistant restarts; updates are made in the UI.
 home_assistant_marketplace: []
 
+# Electricity prices and the meters they apply to, for the energy dashboard:
+# price_per_kwh and base_price_per_year in the currency above, and meters, a
+# list of name, energy (a kWh sensor) and power (a W sensor). Used only while
+# the energy dashboard is not configured. Empty: left to the UI.
+home_assistant_electricity: {}
+
 # Dashboards to create if missing; one that is there stays as the UI left it.
 # Each has a url_path (with a hyphen, Home Assistant insists), title, icon
 # and config, the dashboard's content.

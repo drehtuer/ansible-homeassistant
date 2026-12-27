@@ -1,0 +1,152 @@
+# Dashboard "Power": consumption in kWh and cost in euro for each FRITZ! plug.
+# Created by files/setup.py if missing (home_assistant_dashboards); later
+# changes here do not reach a dashboard that exists. See README.adoc,
+# "Power consumption".
+views:
+  - title: Power
+    path: power
+    icon: mdi:lightning-bolt
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Consumption this month
+          - type: statistic
+            entity: sensor.power_cthugha_1_energy
+            name: Cthugha
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.power_azatoth_1_energy
+            name: Azatoth
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.power_lavalamps_1_energy
+            name: Lavalamps
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistics-graph
+            title: Consumption per day (kWh)
+            chart_type: bar
+            stat_types: [change]
+            period: day
+            days_to_show: 30
+            entities:
+              - entity: sensor.power_cthugha_1_energy
+                name: Cthugha
+              - entity: sensor.power_azatoth_1_energy
+                name: Azatoth
+              - entity: sensor.power_lavalamps_1_energy
+                name: Lavalamps
+          - type: statistics-graph
+            title: Consumption per month (kWh)
+            chart_type: bar
+            stat_types: [change]
+            period: month
+            days_to_show: 365
+            entities:
+              - entity: sensor.power_cthugha_1_energy
+                name: Cthugha
+              - entity: sensor.power_azatoth_1_energy
+                name: Azatoth
+              - entity: sensor.power_lavalamps_1_energy
+                name: Lavalamps
+      - type: grid
+        cards:
+          - type: heading
+            heading: Cost this month
+          - type: statistic
+            entity: sensor.power_cthugha_1_energy_cost
+            name: Cthugha
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.power_azatoth_1_energy_cost
+            name: Azatoth
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.power_lavalamps_1_energy_cost
+            name: Lavalamps
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.electricity_base_price
+            name: Base price
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistics-graph
+            title: Cost per day (EUR)
+            chart_type: bar
+            stat_types: [change]
+            period: day
+            days_to_show: 30
+            entities:
+              - entity: sensor.power_cthugha_1_energy_cost
+                name: Cthugha
+              - entity: sensor.power_azatoth_1_energy_cost
+                name: Azatoth
+              - entity: sensor.power_lavalamps_1_energy_cost
+                name: Lavalamps
+              - entity: sensor.electricity_base_price
+                name: Base price
+          - type: statistics-graph
+            title: Cost per month (EUR)
+            chart_type: bar
+            stat_types: [change]
+            period: month
+            days_to_show: 365
+            entities:
+              - entity: sensor.power_cthugha_1_energy_cost
+                name: Cthugha
+              - entity: sensor.power_azatoth_1_energy_cost
+                name: Azatoth
+              - entity: sensor.power_lavalamps_1_energy_cost
+                name: Lavalamps
+              - entity: sensor.electricity_base_price
+                name: Base price
+      - type: grid
+        cards:
+          - type: heading
+            heading: Power now
+          - type: history-graph
+            title: Last 24 hours (W)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.power_cthugha_1_power
+                name: Cthugha
+              - entity: sensor.power_azatoth_1_power
+                name: Azatoth
+              - entity: sensor.power_lavalamps_1_power
+                name: Lavalamps
