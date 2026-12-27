@@ -94,6 +94,18 @@ The playbook SHALL install the integrations listed in `home_assistant_marketplac
 - **WHEN** the owner has not accepted the warning
 - **THEN** nothing is installed and the playbook says what to do
 
+### Requirement: Energy dashboard with prices
+When `home_assistant_electricity` is set and the energy dashboard has no source or device, the playbook SHALL configure it with the listed meters, the price per kWh and the base price. It SHALL NOT change an energy dashboard that is configured.
+
+#### Scenario: New host
+- **WHEN** the playbook runs and the energy dashboard is not configured
+- **THEN** each meter has a cost at the configured price, and the base price is counted as a separate cost
+
+#### Scenario: Price changed in the UI
+- **GIVEN** the operator changed a price in the UI
+- **WHEN** the playbook runs again
+- **THEN** the price is unchanged and the run reports `changed=0`
+
 ### Requirement: Dashboards from the repository
 The playbook SHALL create the dashboards listed in `home_assistant_dashboards` that are missing, through Home Assistant's API. It SHALL NOT change or remove a dashboard that exists.
 

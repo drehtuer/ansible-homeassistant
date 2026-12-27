@@ -22,8 +22,30 @@ home_assistant_owner_username: drehtuer
 home_assistant_marketplace:
   - greghesp/ha-bambulab
 
+# Prices in euro and the FRITZ! plugs that measure (README.adoc, "Power
+# consumption"). The entities without "_1" are groups with the same reading.
+home_assistant_electricity:
+  price_per_kwh: 0.3494
+  base_price_per_year: 114.24
+  meters:
+    - name: Cthugha
+      energy: sensor.power_cthugha_1_energy
+      power: sensor.power_cthugha_1_power
+    - name: Azatoth
+      energy: sensor.power_azatoth_1_energy
+      power: sensor.power_azatoth_1_power
+    - name: Lavalamps
+      energy: sensor.power_lavalamps_1_energy
+      power: sensor.power_lavalamps_1_power
+
 # Created if missing, never changed afterwards (README.adoc, "Dashboards").
 home_assistant_dashboards:
+  - url_path: power-consumption
+    title: Power
+    icon: mdi:lightning-bolt
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/power.yaml')
+         | from_yaml }}
   - url_path: home-climate
     title: Climate
     icon: mdi:home-thermometer
@@ -35,6 +57,12 @@ home_assistant_dashboards:
     icon: mdi:lamps
     config: >-
       {{ lookup('ansible.builtin.file', 'dashboards/lights.yaml')
+         | from_yaml }}
+  - url_path: network-server
+    title: Network & server
+    icon: mdi:server-network
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/network.yaml')
          | from_yaml }}
 
 home_assistant_owner_password: !vault |
