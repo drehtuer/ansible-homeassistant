@@ -706,7 +706,7 @@ batteries at 20 % or less, missing or failed backups, a due drum clean, the
 Pi's journal errors of the last 24 hours (as far as the agent keeps them) and
 pending updates; otherwise it says that all is fine. It finds batteries,
 updates and problem sensors by itself. The limits are at the top of its
-template. Hue lamps, phones and media players may be unreachable without
+template. Hue lamps, phones, media players and PCs may be unreachable without
 being listed.
 
 _Network & server_ (`network.yaml`) shows the FRITZ!Box connection and

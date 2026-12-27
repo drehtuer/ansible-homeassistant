@@ -120,12 +120,14 @@ views:
                       ~ ', latest `' ~ own[0].msg | replace('`', '\'') ~ '`'] -%}
               {%- endfor -%}
 
-              {#- A device is out of reach when none of its entities is available. -#}
+              {#- A device is out of reach when none of its entities is available. PCs
+                  with HASS.Agent are left out: they are often switched off. -#}
               {%- for s in states if s.state == 'unavailable' and s.entity_id not in may_be_away -%}
                 {%- set device = device_id(s.entity_id) -%}
                 {%- if device and device not in found.seen -%}
                   {%- set found.seen = found.seen + [device] -%}
-                  {%- if device_entities(device) | reject('is_state', 'unavailable') | list | count == 0 -%}
+                  {%- if device_attr(device, 'manufacturer') != 'HASS.Agent Team'
+                        and device_entities(device) | reject('is_state', 'unavailable') | list | count == 0 -%}
                     {%- set found.devices = found.devices
                           + ['**' ~ device_name(device) | regex_replace('_[0-9A-Z]{15}', '') ~ '**'] -%}
                   {%- endif -%}
