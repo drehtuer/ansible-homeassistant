@@ -1,0 +1,432 @@
+diff --git a/cloud/devices/F_R7_D___W.A__QEUK.ts b/cloud/devices/F_R7_D___W.A__QEUK.ts
+new file mode 100644
+index 0000000..d0a6f87
+--- /dev/null
++++ b/cloud/devices/F_R7_D___W.A__QEUK.ts
+@@ -0,0 +1,267 @@
++import HADevice from './base'
++import { Device as Thinq2Device } from '../thinq2/device'
++import { type Connection } from '../homeassistant'
++import { type Metadata } from '../thinq'
++import { allowExtendedType } from '@/util/casting'
++import AABBDevice from './aabb_device'
++import { ERRORS, COURSES as COMMON_COURSES, TEMPERATURES, SPINS } from './washer_common'
++import { Enum } from '@/util/enum'
++
++// Codes and names from this model's modelJSON.
++const STATUS = Enum.of({
++    Off: 0,
++    Standby: 1,
++    Paused: 2,
++    Delayed: 3,
++    Detecting: 4,
++    Washing: 6,
++    Rinsing: 7,
++    Spinning: 8,
++    Drying: 9,
++    End: 10,
++    'Cool down': 11,
++    'Rinse hold': 12,
++    Refreshing: 14,
++    'Steam softening': 15,
++    Demo: 16,
++    Error: 18,
++})
++
++const DRYING_MODES = Enum.of({
++    Off: [0, 1],
++    Normal: 2,
++    '00:30': 3,
++    '01:00': 4,
++    '01:30': 5,
++    '02:00': 6,
++    '02:30': 7,
++    Eco: [8, 12], // DRYLEVEL_ECO, DRYLEVEL_ENERGY
++    Very: 9,
++    Iron: 10,
++    'Low temperature': 11,
++    Speed: 13,
++    Cooling: 14,
++})
++
++// 0x04 is Cotton+ here, as on F_V__F___W.B__QEUK: it comes with that course's 60 °C default.
++const courses: [string, number | readonly number[]][] = COMMON_COURSES.entries.filter(
++    ([label]) => label !== 'Eco 40-60',
++)
++courses.push(['Cotton+', 0x04])
++const COURSES = new Enum(courses)
++
++// F_R7_D___W.A__QEUK — LG V4WD85* washer/dryer (EU), deviceType 201.
++// The 30-byte record of F_R7_Y___W.A__QEUK as mapped in anszom/rethink#313, plus the drying mode.
++// It differs from F_C__Y___W.A__QEUK in the position of the course and the remote start flag.
++// Read-only: start() sends the family-wide status query (0xF0ED), and there are no actuating commands (0xF0E5).
++export default class Device extends AABBDevice {
++    // Tracks the last status byte from 0xEC/0xEB so the 0xD8 handler can
++    // suppress spurious door_lock=OFF messages during active-cycle states.
++    private lastStatus = -1
++
++    constructor(HA: Connection, thinq: Thinq2Device, meta: Metadata) {
++        // Needs the cloud's acks. Unacked, this family retransmits then re-deploys, which HA shows
++        // as on/unavailable. Bridged cloud acks are also suppressed once a handler exists.
++        super(HA, thinq, true)
++        this.setConfig(
++            allowExtendedType({
++                ...HADevice.config(meta, { name: 'LG Washer' }),
++                components: {
++                    status: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-status',
++                        state_topic: '$this/status',
++                        name: 'Status',
++                        icon: 'mdi:state-machine',
++                        device_class: 'enum',
++                        options: STATUS.options,
++                    },
++                    error: {
++                        platform: 'binary_sensor',
++                        unique_id: '$deviceid-error',
++                        state_topic: '$this/error',
++                        name: 'Error',
++                        icon: 'mdi:check-circle',
++                        device_class: 'problem',
++                        entity_category: 'diagnostic',
++                    },
++                    error_message: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-error-message',
++                        state_topic: '$this/error_message',
++                        name: 'Error message',
++                        icon: 'mdi:alert-circle-outline',
++                        device_class: 'enum',
++                        entity_category: 'diagnostic',
++                        options: ERRORS.options,
++                    },
++                    course: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-course',
++                        state_topic: '$this/course',
++                        name: 'Course',
++                        icon: 'mdi:pin-outline',
++                    },
++                    temp: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-temp',
++                        state_topic: '$this/temp',
++                        name: 'Temperature',
++                        device_class: 'enum',
++                        options: TEMPERATURES.options,
++                    },
++                    spin: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-spin',
++                        state_topic: '$this/spin',
++                        name: 'Spin',
++                        icon: 'mdi:autorenew',
++                        device_class: 'enum',
++                        options: SPINS.options,
++                    },
++                    drying: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-drying',
++                        state_topic: '$this/drying',
++                        name: 'Drying mode',
++                        icon: 'mdi:tumble-dryer',
++                        device_class: 'enum',
++                        options: DRYING_MODES.options,
++                    },
++                    remote_start: {
++                        platform: 'binary_sensor',
++                        unique_id: '$deviceid-remote_start',
++                        state_topic: '$this/remote_start',
++                        name: 'Remote start',
++                        icon: 'mdi:play-circle-outline',
++                    },
++                    door_lock: {
++                        platform: 'binary_sensor',
++                        unique_id: '$deviceid-door_lock',
++                        state_topic: '$this/door_lock',
++                        name: 'Door lock',
++                        device_class: 'lock',
++                    },
++                    steam: {
++                        platform: 'binary_sensor',
++                        unique_id: '$deviceid-steam',
++                        state_topic: '$this/steam',
++                        name: 'Steam',
++                        icon: 'mdi:kettle-steam',
++                    },
++                    child_lock: {
++                        platform: 'binary_sensor',
++                        unique_id: '$deviceid-child_lock',
++                        state_topic: '$this/child_lock',
++                        name: 'Child lock',
++                        icon: 'mdi:account-lock',
++                        device_class: 'lock',
++                        entity_category: 'diagnostic',
++                    },
++                    active: {
++                        platform: 'binary_sensor',
++                        unique_id: '$deviceid-active',
++                        state_topic: '$this/active',
++                        name: 'Active',
++                        icon: 'mdi:washing-machine',
++                    },
++                    tub_clean_count: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-tub_clean_count',
++                        state_topic: '$this/tub_clean_count',
++                        name: 'Washes since drum clean',
++                        icon: 'mdi:washing-machine-alert',
++                        entity_category: 'diagnostic',
++                    },
++                    initial_time: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-initial_time',
++                        state_topic: '$this/initial_time',
++                        device_class: 'duration',
++                        unit_of_measurement: 'min',
++                        name: 'Initial time',
++                    },
++                    remaining_time: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-remaining_time',
++                        state_topic: '$this/remaining_time',
++                        device_class: 'duration',
++                        unit_of_measurement: 'min',
++                        name: 'Remaining time',
++                    },
++                    delay_remaining: {
++                        platform: 'sensor',
++                        unique_id: '$deviceid-delay_remaining',
++                        state_topic: '$this/delay_remaining',
++                        device_class: 'duration',
++                        unit_of_measurement: 'min',
++                        name: 'Delay remaining',
++                        icon: 'mdi:clock-start',
++                    },
++                },
++            }),
++        )
++    }
++
++    start() {
++        this.send(Buffer.from('F0ED1121010000001800', 'hex'))
++    }
++
++    // Offsets in the 30-byte record. (313): from anszom/rethink#313. (cap): seen on this model.
++    //   [2]     status                       (313)
++    //   [3][4]  remaining time, h and min    (cap)
++    //   [5][6]  initial time, h and min      (cap)
++    //   [7]     course                       (cap) 0x22 'Quick 30' comes with 30 min
++    //   [8]     error code                   (F_C__Y___W.A__QEUK)
++    //   [10]    spin                         (313)
++    //   [11]    temperature                  (313)
++    //   [13]    drying mode                  (cap) 2 with course 0x18 'Drying', else 0
++    //   [14]    delay hours, [15] minutes    (313)
++    //   [16]    bit7 steam                   (313)
++    //   [17]    bit7 child lock, bit6 active, bit1 remote start (313)
++    //   [23]    washes since drum clean      (cap) equals the LG cloud's cycle count
++    private processRecord(rec: Buffer) {
++        const status = rec[2]
++        this.lastStatus = status
++        const error_code = rec[8]
++        const flags = rec[17]
++
++        this.publishProperty('status', STATUS.map(status))
++        this.publishProperty('error_message', ERRORS.map(error_code))
++        this.publishProperty('error', error_code ? 'ON' : 'OFF')
++        this.publishProperty('course', COURSES.map(rec[7]))
++        this.publishProperty('spin', SPINS.map(rec[10]))
++        this.publishProperty('temp', TEMPERATURES.map(rec[11]))
++        this.publishProperty('drying', DRYING_MODES.map(rec[13]))
++        this.publishProperty('remaining_time', rec[3] * 60 + rec[4])
++        this.publishProperty('initial_time', rec[5] * 60 + rec[6])
++        this.publishProperty('delay_remaining', rec[14] * 60 + rec[15])
++        // The bit is also set during every manually started cycle, so it only means something in standby.
++        this.publishProperty('remote_start', flags & 2 && status === 1 ? 'ON' : 'OFF')
++        this.publishProperty('steam', rec[16] & 0x80 ? 'ON' : 'OFF')
++        this.publishProperty('active', flags & 0x40 ? 'ON' : 'OFF')
++        this.publishProperty('child_lock', flags & 0x80 ? 'OFF' : 'ON')
++        this.publishProperty('tub_clean_count', rec[23])
++
++        // As on F_C__Y___W.A__QEUK: 0xD8 packets report the door in standby only.
++        // HA device_class 'lock': OFF = locked, ON = unlocked.
++        if (status === 0) this.publishProperty('door_lock', 'ON')
++        else if (status !== 1) this.publishProperty('door_lock', 'OFF')
++    }
++
++    processAABB(buf: Buffer) {
++        // 0xEC: previous and current record; 0xEB: current record only; 0xD8: door state;
++        // 0xE2: end-of-cycle alert in another layout, ignored. See F_C__Y___W.A__QEUK.
++        const isE2 = buf.length === 32 && buf[0] === 0x20 && buf[1] === 0xe2
++        const isD8 = buf.length === 3 && buf[0] === 0x20 && buf[1] === 0xd8
++        if (isE2) return
++
++        if (isD8) {
++            // Sent spuriously during a cycle, where the status decides.
++            if (this.lastStatus <= 1) this.publishProperty('door_lock', buf[2] ? 'OFF' : 'ON')
++            return
++        }
++
++        this.processCommonStatus(buf, 0x20, 30, this.processRecord)
++    }
++}
+diff --git a/cloud/ha_bridge.ts b/cloud/ha_bridge.ts
+index f76579d..3ec2980 100644
+--- a/cloud/ha_bridge.ts
++++ b/cloud/ha_bridge.ts
+@@ -36,6 +36,7 @@ import Y_V8_F___W_B_2QEUK from './devices/Y_V8_F___W.B_2QEUK'
+ import F_V__F___W_B_1QEUK from './devices/F_V__F___W.B_1QEUK'
+ import F_V__F___W_B__QEUK from './devices/F_V__F___W.B__QEUK'
+ import F_C__Y___W_A__QEUK from './devices/F_C__Y___W.A__QEUK'
++import F_R7_D___W_A__QEUK from './devices/F_R7_D___W.A__QEUK'
+ import F_VB_F___W_B_2QEUK from './devices/F_VB_F___W.B_2QEUK'
+ import F_VB_Y___W_B_2QEUK from './devices/F_VB_Y___W.B_2QEUK'
+ import VCDWL2QEUK from './devices/VCDWL2QEUK'
+@@ -119,6 +120,7 @@ const t2deviceTypes: Record<string, T2Factory> = {
+     'G2V7_Y___W.B_2QEUK': G2V7_Y___W_B_2QEUK, // LG F2NX50S9TKC slim front-load washer, VCDWL2QEUK's record in the 0x20 envelope
+     'F_V__F___W.B_1QEUK': F_V__F___W_B_1QEUK,
+     'F_C__Y___W.A__QEUK': F_C__Y___W_A__QEUK,
++    'F_R7_D___W.A__QEUK': F_R7_D___W_A__QEUK, // LG V4WD85* washer/dryer (EU)
+     'F_VB_F___W.B_2QEUK': F_VB_F___W_B_2QEUK, // LG CV74J7S2QA washer/dryer combo
+     'F_VB_Y___W.B_2QEUK': F_VB_Y___W_B_2QEUK, // LG F4WV710ATR front-load washer (Vivace V750 10.5kg), same layout as F_V8_Y plus detergent/softener dosing
+     'Y_VB_Y___W.B32QEUK': Y_VB_Y___W_B32QEUK, // LG F14R76BSTA front-loading washer
+diff --git a/tests/cloud/devices/F_R7_D___W.A__QEUK.test.ts b/tests/cloud/devices/F_R7_D___W.A__QEUK.test.ts
+new file mode 100644
+index 0000000..54ebd15
+--- /dev/null
++++ b/tests/cloud/devices/F_R7_D___W.A__QEUK.test.ts
+@@ -0,0 +1,133 @@
++import { describe, test } from 'node:test'
++import assert from 'node:assert/strict'
++import DUT from '@/cloud/devices/F_R7_D___W.A__QEUK'
++import type { Metadata } from '@/cloud/thinq'
++import { MockHAConnection, MockThinq2Device, buf } from '@/tests/helpers/mocks'
++
++const DEVICE_ID = 'e233d130-1eb2-149b-a185-44cb8bcef11f'
++const MODEL_ID = 'F_R7_D___W.A__QEUK'
++const META: Metadata = { modelId: MODEL_ID, modelName: MODEL_ID, swVersion: '2.9.61' }
++
++function decode(...packets: string[]) {
++    const ha = new MockHAConnection()
++    const thinq = new MockThinq2Device(DEVICE_ID, META)
++    new DUT(ha.asConnection(), thinq, META)
++    for (const p of packets) thinq.emit('data', buf(p))
++    return ha.devices[DEVICE_ID].properties
++}
++
++// Turning the dial on an F_R7_D___W.A__QEUK in standby, 2026-12-25.
++const DIAL: [string, string, string, string, string, number][] = [
++    [
++        'AA4220EC001C01000000000100000000000000000000000000010001004900000000001C01033003300100030A040100000000000000030100010049000004001CBB',
++        'Cotton',
++        '40 °C',
++        '1400 rpm',
++        'Off',
++        228,
++    ],
++    [
++        'AA4220EC001C01033003300100030A04010000000000000003010001004900000400001C01002400241B00030503010000000000000001010001004900000300EEBB',
++        'Wool',
++        '30 °C',
++        '800 rpm',
++        'Off',
++        36,
++    ],
++    [
++        'AA4220EC001C01002400241B00030503010000000000000001010001004900000300001C01001E001E2200030502010000000000000001010001004900000200F2BB',
++        'Quick 30',
++        '20 °C',
++        '800 rpm',
++        'Off',
++        30,
++    ],
++    [
++        'AA4220EC001C01001E001E2200030502010000000000000001010001004900000200001C01003200321800000000000200000000000006010001004900000000EDBB',
++        'Drying',
++        'Not selected',
++        'Not selected',
++        'Normal',
++        50,
++    ],
++    [
++        'AA4220EC001C01003200321800000000000200000000000006010001004900000000001C01052C052C0400030A060100000000000000020100010049000002009FBB',
++        'Cotton+',
++        '60 °C',
++        '1400 rpm',
++        'Off',
++        344,
++    ],
++]
++
++// One wash of the sibling F_R7_Y___W.A__QEUK, from anszom/rethink#313.
++const CYCLE: [string, string][] = [
++    [
++        'AA4220EC001C01033003300100030A04010000000000000003010012003A00000400001C04033003300100030A0401000000000200000104001200 3A0000040087BB',
++        'Detecting',
++    ],
++    [
++        'AA4220EC001C04033003300100030A04010000000042000001040012003A00000400001C06011E011E0100030A04010000000042000001060012003A0000040061BB',
++        'Washing',
++    ],
++    [
++        'AA4220EC001C06002E011E0100030A04010000000042000005060012003A00000400001C07002D011E0100030A00010000000042000005070012003A0000040066BB',
++        'Rinsing',
++    ],
++    [
++        'AA4220EC001C07000E011E0100030A00010000000042000006070012003A00000400001C08000D011E0100000A00000000000042000006080012003A00000400A4BB',
++        'Spinning',
++    ],
++    [
++        'AA4220EC001C080001011E0100000A00000000000042000006080012003A00000400001C0A0000011E0100000000000000000042000006080012003A0000040098BB',
++        'End',
++    ],
++    [
++        'AA4220EC001C0A0000011E01000000000000000000000000060A0012003A00000400001C000000011E0100000000000000000000000002000012003A0000040079BB',
++        'Off',
++    ],
++]
++
++describe(MODEL_ID, () => {
++    for (const [packet, course, temp, spin, drying, minutes] of DIAL) {
++        test(`dial at ${course}`, () => {
++            const p = decode(packet)
++            assert.equal(p.status, 'Standby')
++            assert.equal(p.course, course)
++            assert.equal(p.temp, temp)
++            assert.equal(p.spin, spin)
++            assert.equal(p.drying, drying)
++            assert.equal(p.initial_time, minutes)
++            assert.equal(p.remaining_time, minutes)
++            assert.equal(p.tub_clean_count, 1)
++            assert.equal(p.error, 'OFF')
++            assert.equal(p.active, 'OFF')
++            assert.equal(p.remote_start, 'OFF')
++        })
++    }
++
++    for (const [packet, status] of CYCLE) {
++        test(`wash status ${status}`, () => {
++            const p = decode(packet.replaceAll(' ', ''))
++            assert.equal(p.status, status)
++            assert.equal(p.course, 'Cotton')
++            // set during every manual cycle, so not reported outside standby
++            assert.equal(p.remote_start, 'OFF')
++        })
++    }
++
++    test('single-record packet after reconnecting', () => {
++        const p = decode('AA2420EB001C0100000000010000000000000000000000000001000100490000000017BB')
++        assert.equal(p.status, 'Standby')
++        assert.equal(p.tub_clean_count, 1)
++    })
++
++    test('ignores the identity packet', () => {
++        assert.deepEqual(
++            decode(
++                'AA37203102015341413431303539333130016771B3000040000000000002534141343130353932323900001795000040000000000085BB',
++            ),
++            {},
++        )
++    })
++})

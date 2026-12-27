@@ -21,7 +21,8 @@ access to the FRITZ!Box and the Hue bridge.
   with the host.
 
 **Non-Goals:**
-- Dashboards, automations and further integrations from Ansible: they live
+- Automations and further integrations from Ansible, and changes to a
+  dashboard that exists: they live
   in Home Assistant's `.storage` and are set up in the UI; a backup and
   restore change will cover rebuilds later.
 - HTTPS or remote access from outside the home network.
@@ -106,6 +107,10 @@ Bluetooth. It runs with `docker exec` in the container, which has aiohttp, so
 the host needs no package; the settings go through stdin. It only adds what is
 missing, and logs out at the end. Philips Hue is left to the UI: someone has
 to press the bridge's button.
+
+Dashboards in `home_assistant_dashboards` go through the same API, and only
+if their URL path is not taken: an edit made in the UI is never overwritten.
+The price is that a changed file needs the dashboard deleted first.
 
 The API's setup dialogs are not a stable interface: an update of Home
 Assistant can add a required field. The run then fails naming the field, and

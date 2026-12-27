@@ -300,6 +300,34 @@ class HomeAssistant:
             self.changes.append(f"{item['full_name']} installed")
         self.restart_needed = not self.check
 
+    async def add_dashboards(self, dashboards):
+        """Add the dashboards that are missing. One that is there stays."""
+        if not dashboards:
+            return
+        present = {item["url_path"] for item in await self.command("lovelace/dashboards/list")}
+        for dashboard in dashboards:
+            path = dashboard["url_path"]
+            if path in present:
+                continue
+            if not self.check:
+                created = await self.command(
+                    "lovelace/dashboards/create",
+                    url_path=path,
+                    title=dashboard["title"],
+                    icon=dashboard["icon"],
+                    show_in_sidebar=True,
+                    require_admin=False,
+                )
+                try:
+                    await self.command(
+                        "lovelace/config/save", url_path=path, config=dashboard["config"]
+                    )
+                except SetupError:
+                    # Left empty, the next run would take it for finished.
+                    await self.command("lovelace/dashboards/delete", dashboard_id=created["id"])
+                    raise
+            self.changes.append(f"dashboard {path} added")
+
     async def restart(self):
         """Restart Home Assistant, which loads newly installed integrations."""
         # It is often gone before it answers.
@@ -349,6 +377,7 @@ class HomeAssistant:
                 await self.add_integration(domain, answers)
             if self.settings["disable_bluetooth"]:
                 await self.disable_bluetooth(wait=first_start)
+            await self.add_dashboards(self.settings["dashboards"])
             await self.install_from_marketplace(self.settings["marketplace"], first_start)
             if self.restart_needed:
                 await self.restart()
