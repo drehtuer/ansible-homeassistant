@@ -1,0 +1,184 @@
+# Climate of the bedroom and the living room next to the weather outdoors.
+# The room sensors are the FRITZ!Smart Control 440 on the walls. The smart
+# plugs report a temperature too, but it is their own, not the room's.
+---
+views:
+  - title: Climate
+    path: climate
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Airing out
+            icon: mdi:window-open-variant
+          # Dew point by the Magnus formula (17.62 and 243.12 °C, over water).
+          # A template sees only the present, so whether the humidity stays
+          # high is for the seven-day averages below it to tell.
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |
+              {%- set margin = 3 -%}
+              {%- set humid = 60 -%}
+              {%- macro dew_point(temperature, humidity) -%}
+                {%- set t = temperature | float(none) -%}
+                {%- set h = humidity | float(none) -%}
+                {%- if t is not none and h is not none and h > 0 -%}
+                  {%- set g = log(h / 100) + 17.62 * t / (243.12 + t) -%}
+                  {{- 243.12 * g / (17.62 - g) -}}
+                {%- endif -%}
+              {%- endmacro -%}
+              {%- macro degrees(value) -%}
+                {{- '–' if value is none else value | round(1) ~ ' °C' -}}
+              {%- endmacro -%}
+              {%- set outside = 'weather.home' -%}
+              {%- set outdoor = state_attr(outside, 'dew_point')
+                    | float(dew_point(state_attr(outside, 'temperature'),
+                                      state_attr(outside, 'humidity'))
+                            | float(none)) -%}
+              {%- set ns = namespace(rows='', hints='') -%}
+              {%- for room, sensor in [
+                    ('Bedroom', 'sensor.control_bedroom_1'),
+                    ('Living room', 'sensor.control_living_room_1')] -%}
+                {%- set humidity = states(sensor ~ '_humidity')
+                      | float(none) -%}
+                {%- set indoor = dew_point(states(sensor ~ '_temperature'),
+                                           humidity) | float(none) -%}
+                {%- set ns.rows = ns.rows ~ '| ' ~ room ~ ' | '
+                      ~ degrees(indoor) ~ ' |\n' -%}
+                {%- if indoor is none or outdoor is none -%}
+                  {%- set hint = 'no advice, a value is missing.' -%}
+                {%- elif indoor - outdoor >= margin -%}
+                  {%- set hint = 'airing out lowers the humidity now.' -%}
+                {%- elif indoor > outdoor -%}
+                  {%- set hint = 'airing out changes little now.' -%}
+                {%- else -%}
+                  {%- set hint = 'keep the windows closed, the air '
+                        ~ 'outdoors is more humid.' -%}
+                {%- endif -%}
+                {%- set ns.hints = ns.hints ~ '\n**' ~ room ~ ':** '
+                      ~ hint ~ '\n' -%}
+                {%- if humidity is not none and humidity >= humid -%}
+                  {%- set ns.hints = ns.hints
+                        ~ '\n<ha-alert alert-type="warning">' ~ room ~ ' at '
+                        ~ humidity | round(0) ~ ' % humidity: risk of mould '
+                        ~ 'if it stays at ' ~ humid
+                        ~ ' % or more.</ha-alert>\n' -%}
+                {%- endif -%}
+              {%- endfor -%}
+              | | Dew point |
+              |:--|--:|
+              {{ ns.rows -}}
+              | Outdoors | {{ degrees(outdoor) }} |
+              {{ ns.hints }}
+          - type: heading
+            heading: Humidity, seven-day average
+            icon: mdi:water-percent
+          - type: statistic
+            entity: sensor.control_bedroom_1_humidity
+            name: Bedroom
+            icon: mdi:water-percent
+            stat_type: mean
+            period:
+              rolling_window:
+                duration:
+                  days: 7
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.control_living_room_1_humidity
+            name: Living room
+            icon: mdi:water-percent
+            stat_type: mean
+            period:
+              rolling_window:
+                duration:
+                  days: 7
+            grid_options:
+              columns: 6
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bedroom
+            icon: mdi:bed
+          - type: tile
+            entity: sensor.control_bedroom_1_temperature
+            name: Temperature
+          - type: tile
+            entity: sensor.control_bedroom_1_humidity
+            name: Humidity
+          - type: heading
+            heading: Living room
+            icon: mdi:sofa
+          - type: tile
+            entity: sensor.control_living_room_1_temperature
+            name: Temperature
+          - type: tile
+            entity: sensor.control_living_room_1_humidity
+            name: Humidity
+          - type: heading
+            heading: Last 24 hours
+            icon: mdi:chart-line
+          - type: history-graph
+            title: Temperature
+            hours_to_show: 24
+            entities:
+              - entity: sensor.control_bedroom_1_temperature
+                name: Bedroom
+              - entity: sensor.control_living_room_1_temperature
+                name: Living room
+          - type: history-graph
+            title: Humidity
+            hours_to_show: 24
+            entities:
+              - entity: sensor.control_bedroom_1_humidity
+                name: Bedroom
+              - entity: sensor.control_living_room_1_humidity
+                name: Living room
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Outdoors
+            icon: mdi:weather-partly-cloudy
+          # Named here: the weather's own name is the home's address.
+          - type: weather-forecast
+            entity: weather.home
+            name: Outdoors
+            forecast_type: hourly
+            secondary_info_attribute: humidity
+          - type: weather-forecast
+            entity: weather.home
+            name: Outdoors
+            show_current: false
+            forecast_type: daily
+          - type: heading
+            heading: Last 30 days
+            icon: mdi:chart-bell-curve
+          - type: statistics-graph
+            title: Temperature, daily average
+            chart_type: line
+            period: day
+            days_to_show: 30
+            stat_types:
+              - mean
+            entities:
+              - entity: sensor.control_bedroom_1_temperature
+                name: Bedroom
+              - entity: sensor.control_living_room_1_temperature
+                name: Living room
+          - type: statistics-graph
+            title: Humidity, daily average
+            chart_type: line
+            period: day
+            days_to_show: 30
+            stat_types:
+              - mean
+            entities:
+              - entity: sensor.control_bedroom_1_humidity
+                name: Bedroom
+              - entity: sensor.control_living_room_1_humidity
+                name: Living room

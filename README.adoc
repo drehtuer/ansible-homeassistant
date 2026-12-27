@@ -655,6 +655,18 @@ and power supply. It can switch the guest Wi-Fi, and Pi-hole's blocking after a
 confirmation. It uses the entities of the _FRITZ!Box Tools_ and _Pi-hole_
 integrations, which are added in the UI, and of the Pi's host agent.
 
+[#climate-dashboard]
+_Climate_ (`home-climate`) shows temperature and humidity of the bedroom and
+the living room, now and over the last 24 hours and 30 days, and the weather
+forecast. It calculates each room's dew point with the Magnus formula and
+compares it with the one outdoors: airing out lowers the humidity if the dew
+point outdoors is at least 3 °C below the room's, changes little if it is less
+than that below, and adds moisture otherwise. From 60 % humidity on it warns of
+mould if the humidity stays there; the seven-day averages tell whether it does.
+Both thresholds are at the top of the template in
+`roles/home_assistant/files/dashboards/climate.yaml`. The smart plugs measure
+their own temperature, not the room's, so they are left out.
+
 [#mcp-server]
 *MCP server.* AI assistants reach Home Assistant at
 `http://yogsothoth.local:8123/api/mcp` (streamable HTTP) with an access
@@ -670,6 +682,34 @@ The Pi 4 has 2 GB of RAM. If memory gets tight, keep less history: lower
 `purge_keep_days` under `recorder:` in
 `/srv/homeassistant/config/configuration.yaml` (default 10 days). That file
 is Home Assistant's and yours; the playbook never touches it.
+
+[#washing-machine]
+*Washing machine.* The dashboard _Washer_ shows what the washer/dryer is doing,
+how often it washes, with which programmes and settings, and its errors. The
+live values are the entities `sensor.lg_washer_*`.
+
+The washer itself reports no history, and Home Assistant keeps states for 10
+days. The automation _Washer log_ therefore records each run when it ends, in
+one retained MQTT message (`washer_log/state`) behind the sensors
+`sensor.washer_log_*`: totals, runs and minutes per programme, the last 20
+runs and the last 20 errors. The totals also go into Home Assistant's long-term
+statistics, which are not purged. Details:
+
+* a run that is switched off before spinning or drying is listed as _Stopped_
+and not counted as a wash; one shorter than 5 minutes is dropped;
+* _Drying_ and _Drum Clean_ are listed as programmes but are not washes;
+* a run that ends while Home Assistant is off or restarting is recorded at the
+next change of the washer's status, so its time can be too long.
+
+The washer reports no energy or water consumption. For its energy it needs a
+metering plug that is rated for its heating.
+
+Neither is installed by the playbook. The automation is
+`roles/home_assistant/files/automations/washer_log.yaml`: append it to
+`/srv/homeassistant/config/automations.yaml`, reload the automations and run
+_Washer log_ once by hand, which creates the sensors. The dashboard is
+`roles/home_assistant/files/dashboards/washing-machine.yaml`: paste it into the
+raw configuration editor of a new dashboard.
 
 New Home Assistant versions arrive as pull requests; see
 <<image-updates>>, which also covers enabling Renovate for this

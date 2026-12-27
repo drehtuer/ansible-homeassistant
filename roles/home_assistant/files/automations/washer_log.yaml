@@ -1,0 +1,169 @@
+# Automation "Washer log": counts the washing machine's runs, programmes and
+# errors, because the washer reports none of that and Home Assistant keeps
+# states for 10 days only. See README.adoc, "Washing machine"; it is installed
+# by hand, not by the playbook.
+#
+# The log is one retained MQTT message, washer_log/state. Running the
+# automation by hand creates the sensors and, if there is none, an empty log.
+- id: washer_log
+  alias: Washer log
+  description: >-
+    Records each run of the washer in the sensors of the device "Washer log",
+    which the dashboard "Washer" shows. Run it once by hand to create them.
+  mode: queued
+  max: 20
+  triggers:
+    - trigger: state
+      entity_id: sensor.lg_washer_status
+      to:
+      id: status
+    - trigger: state
+      entity_id: sensor.lg_washer_error_message
+      not_to: [OK, unknown, unavailable]
+      # Back from a lost connection it is still the same error.
+      not_from: [unknown, unavailable]
+      id: error
+  actions:
+    - if: "{{ trigger.id | default('') not in ['status', 'error'] }}"
+      then:
+        - action: mqtt.publish
+          data:
+            topic: homeassistant/device/washer_log/config
+            retain: true
+            payload: >-
+              {{ {
+                'device': {'identifiers': ['washer_log'], 'name': 'Washer log',
+                           'suggested_area': 'Bathroom'},
+                'origin': {'name': 'Automation washer_log'},
+                'state_topic': 'washer_log/state',
+                'components': {
+                  'washes': {
+                    'platform': 'sensor', 'unique_id': 'washer_log_washes',
+                    'default_entity_id': 'sensor.washer_log_washes',
+                    'name': 'Washes', 'icon': 'mdi:washing-machine',
+                    'state_class': 'total_increasing',
+                    'value_template': '{{ value_json.washes }}',
+                    'json_attributes_topic': 'washer_log/state'},
+                  'dryings': {
+                    'platform': 'sensor', 'unique_id': 'washer_log_dryings',
+                    'default_entity_id': 'sensor.washer_log_dryings',
+                    'name': 'Dryings', 'icon': 'mdi:tumble-dryer',
+                    'state_class': 'total_increasing',
+                    'value_template': '{{ value_json.dryings }}'},
+                  'errors': {
+                    'platform': 'sensor', 'unique_id': 'washer_log_errors',
+                    'default_entity_id': 'sensor.washer_log_errors',
+                    'name': 'Errors', 'icon': 'mdi:alert-circle-outline',
+                    'state_class': 'total_increasing',
+                    'value_template': '{{ value_json.errors }}'},
+                  'running_time': {
+                    'platform': 'sensor',
+                    'unique_id': 'washer_log_running_time',
+                    'default_entity_id': 'sensor.washer_log_running_time',
+                    'name': 'Running time', 'icon': 'mdi:timer-outline',
+                    'device_class': 'duration', 'unit_of_measurement': 'h',
+                    'suggested_display_precision': 1,
+                    'state_class': 'total_increasing',
+                    'value_template':
+                      '{{ (value_json.minutes / 60) | round(2) }}'}
+                }
+              } | to_json }}
+        # An existing log arrives by itself once the sensors are there.
+        - wait_template: >-
+            {{ state_attr('sensor.washer_log_washes', 'rev') is not none }}
+          timeout: "00:00:15"
+        - if: "{{ not wait.completed }}"
+          then:
+            - action: mqtt.publish
+              data:
+                topic: washer_log/state
+                retain: true
+                payload: >-
+                  {{ {'rev': 0, 'washes': 0, 'dryings': 0, 'errors': 0,
+                      'minutes': 0, 'current': {}, 'programmes': {},
+                      'runs': [], 'error_log': []} | to_json }}
+        - stop: Sensors created
+
+    # Without the log, writing would start it again at zero.
+    - condition: template
+      value_template: >-
+        {{ state_attr('sensor.washer_log_washes', 'rev') is not none }}
+    - variables:
+        old: >-
+          {% set a = states.sensor.washer_log_washes.attributes %}
+          {{ {'rev': a.rev, 'washes': states('sensor.washer_log_washes') | int,
+              'dryings': a.dryings, 'errors': a.errors, 'minutes': a.minutes,
+              'current': a.current, 'programmes': a.programmes,
+              'runs': a.runs, 'error_log': a.error_log} }}
+        time: "{{ now().isoformat(timespec='seconds') }}"
+        status: "{{ states('sensor.lg_washer_status') }}"
+        course: "{{ states('sensor.lg_washer_course') }}"
+        new: >-
+          {% set cur = old.current %}
+          {% if trigger.id == 'error' %}
+            {% set message = trigger.to_state.state %}
+            {{ dict(old, errors=old.errors + 1,
+                    current=dict(cur, error=message) if cur else {},
+                    error_log=([{'time': time, 'error': message,
+                                 'programme': cur.programme | default(course)}]
+                               + old.error_log)[:20]) }}
+          {% elif trigger.to_state.state in ['Detecting', 'Washing', 'Rinsing',
+                                             'Spinning', 'Drying',
+                                             'Steam softening'] %}
+            {# A run whose end was missed does not swallow the next one. #}
+            {% if cur and now() - as_datetime(cur.start)
+                          > timedelta(hours=24) %}
+              {% set cur = {} %}
+            {% endif %}
+            {# Drying can be added after the start, and the washer drops the
+               temperature and the spin speed once it is done with them. #}
+            {% set temp = states('sensor.lg_washer_temperature') %}
+            {% set spin = states('sensor.lg_washer_spin') %}
+            {% set dry = states('sensor.lg_washer_drying_mode') %}
+            {% set none_of = ['Not selected', 'unknown', 'unavailable',
+                              'Off'] %}
+            {{ dict(old, current=dict(cur,
+                 start=cur.start | default(time),
+                 programme=course,
+                 temp=temp if temp not in none_of else cur.temp | default(''),
+                 spin=spin if spin not in none_of else cur.spin | default(''),
+                 dry=dry if dry not in none_of else cur.dry | default(''),
+                 phase=trigger.to_state.state)) }}
+          {% elif trigger.to_state.state in ['End', 'Standby', 'Off'] and cur %}
+            {% set minutes = ((now() - as_datetime(cur.start)).total_seconds()
+                              / 60) | round | int %}
+            {% set done = trigger.to_state.state == 'End'
+                          or cur.phase in ['Spinning', 'Drying'] %}
+            {% if minutes < 5 %}
+              {{ dict(old, current={}) }}
+            {% else %}
+              {% set p = old.programmes.get(cur.programme,
+                                            {'runs': 0, 'minutes': 0}) %}
+              {% set wash = cur.programme not in ['Drying', 'Drum Clean'] %}
+              {{ dict(old, current={},
+                   washes=old.washes + (1 if done and wash else 0),
+                   dryings=old.dryings + (1 if done and cur.dry else 0),
+                   minutes=old.minutes + minutes,
+                   programmes=dict(old.programmes, **{cur.programme: {
+                     'runs': p.runs + 1, 'minutes': p.minutes + minutes,
+                     'last': cur.start}}) if done else old.programmes,
+                   runs=([{'start': cur.start, 'minutes': minutes,
+                           'programme': cur.programme, 'temp': cur.temp,
+                           'spin': cur.spin, 'dry': cur.dry,
+                           'result': cur.error | default(
+                             'Done' if done else 'Stopped')}]
+                         + old.runs)[:20]) }}
+            {% endif %}
+          {% else %}
+            {{ old }}
+          {% endif %}
+    - condition: "{{ new != old }}"
+    - action: mqtt.publish
+      data:
+        topic: washer_log/state
+        retain: true
+        payload: "{{ dict(new, rev=old.rev + 1) | to_json }}"
+    # The next queued run must read what this one wrote.
+    - wait_template: >-
+        {{ state_attr('sensor.washer_log_washes', 'rev') == old.rev + 1 }}
+      timeout: "00:00:10"
