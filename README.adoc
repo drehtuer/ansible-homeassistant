@@ -717,6 +717,42 @@ Both thresholds are at the top of the template in
 `roles/home_assistant/files/dashboards/climate.yaml`. The smart plugs measure
 their own temperature, not the room's, so they are left out.
 
+[#pcs-dashboard]
+_PCs_ (`windows-pcs.yaml`) shows load, memory, drives, GPU and pending updates
+of the Windows PCs Cthugha, Azathoth and Hastur, the power use of the first two
+from their smart plugs, and Hastur's battery. The values come from
+https://www.hass-agent.io/[HASS.Agent] on each PC, over MQTT. It needs these
+sensors, with exactly these entity names: `cpuload`, `gpuload`, `memoryusage`,
+`storage`, `windowsupdates`, on Hastur also `battery`, and two PowerShell
+sensors, because HASS.Agent's own GPU temperature stays at 0:
+
+* `gputemp`, with device class `temperature`, unit `°C` and state class
+`measurement` in the advanced settings;
+* `gpumemory`, with `data_size`, `MiB` and `measurement`.
+
+With an NVIDIA card, their commands are:
+
+[source,powershell]
+----
+nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits
+nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits
+----
+
+Hastur has an integrated AMD GPU. Its temperature comes from
+https://github.com/LibreHardwareMonitor/LibreHardwareMonitor[Libre Hardware Monitor],
+which must be running there with _Options → Remote Web Server → Run_ on;
+otherwise the value is unknown. `temperature/4` is _GPU VR SoC_, the only one it
+offers for this GPU. Keep the time limits and look the sensor up as below: Libre
+Hardware Monitor never answers a request for a sensor that does not exist, which
+can hold up HASS.Agent's other sensors. Use single quotes, as
+HASS.Agent drops double ones. The two commands, each on one line:
+
+[source,powershell]
+----
+$ProgressPreference='SilentlyContinue'; $u='http://localhost:8085'; $id=[regex]::Match((Invoke-WebRequest ($u+'/data.json') -UseBasicParsing -TimeoutSec 5).Content,'/gpu-amd/\d+/temperature/4').Value; if($id){[math]::Round((Invoke-RestMethod ($u+'/Sensor?action=Get&id='+$id) -TimeoutSec 5).value)}
+$ProgressPreference='SilentlyContinue'; [math]::Round((Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory | Measure-Object DedicatedUsage,SharedUsage -Sum | Measure-Object Sum -Sum).Sum / 1MB)
+----
+
 [#printer-dashboard]
 _Bambu Lab A1_ (`bambu-a1`) shows the printer, its AMS Lite, the K values and
 its warnings. Entity IDs hold the printer's serial number, so

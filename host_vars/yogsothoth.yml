@@ -69,6 +69,12 @@ home_assistant_dashboards:
     config: >-
       {{ lookup('ansible.builtin.file', 'dashboards/network.yaml')
          | from_yaml }}
+  - url_path: windows-pcs
+    title: PCs
+    icon: mdi:desktop-tower-monitor
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/windows-pcs.yaml')
+         | from_yaml }}
   - url_path: bambu-a1
     title: Bambu Lab A1
     icon: mdi:printer-3d
