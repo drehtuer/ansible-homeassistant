@@ -103,6 +103,9 @@ Dashboards in `home_assistant_dashboards` go through the same API, and only
 if their URL path is not taken: an edit made in the UI is never overwritten.
 The price is that a changed file needs the dashboard deleted first.
 
+The energy dashboard follows the same rule. Each plug is a grid connection of
+its own, because Home Assistant attaches prices to those and not to devices.
+
 The API's setup dialogs are not a stable interface: an update of Home
 Assistant can add a required field. The run then fails naming the field, and
 Home Assistant keeps running. Alternative considered: writing `.storage`
