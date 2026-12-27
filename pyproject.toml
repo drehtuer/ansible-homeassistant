@@ -35,8 +35,8 @@ package = false
 # The unit tests (tests/). The host agent's import its package from host_agent/,
 # the directory the host_agent role deploys to /opt/pi-agent.
 testpaths = ["tests"]
-# keepass.py is in scripts/.
-pythonpath = ["host_agent", "scripts"]
+# keepass.py is in scripts/, the password filter in the mqtt_broker role.
+pythonpath = ["host_agent", "scripts", "roles/mqtt_broker/filter_plugins"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 # dbus-next 0.2.3 uses a typing helper Python 3.14 deprecates; the Pi
 # runs 3.14 with the same dbus-next, so this is noise, not a warning.

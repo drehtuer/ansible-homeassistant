@@ -67,3 +67,10 @@ def test_set_secret_replaces_only_its_variable(tmp_path, library, monkeypatch):
 def test_set_secret_refuses(tmp_path, name, value):
     with pytest.raises(keepass.SecretsError):
         keepass.set_secret(tmp_path / "vars.yml", name, value)
+
+
+def test_repository_secrets_without_git(tmp_path, library):
+    # Like a worktree in a container that lacks the main checkout's .git.
+    (tmp_path / ".git").write_text("gitdir: /nonexistent\n")
+    with pytest.raises(keepass.SecretsError, match="worktree"):
+        keepass.repository_secrets(library, tmp_path)

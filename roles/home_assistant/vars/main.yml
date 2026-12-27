@@ -29,6 +29,7 @@ home_assistant_setup:
                  if home_assistant_fritzbox_password | string | length > 0
                  else {}) }}
   marketplace: "{{ home_assistant_marketplace }}"
+  electricity: "{{ home_assistant_electricity }}"
   dashboards: "{{ home_assistant_dashboards }}"
   # The adapter belongs to the audio player (role bluetooth_sink).
   disable_bluetooth: true

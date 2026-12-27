@@ -186,6 +186,14 @@ Then run the tasks in the container, in VS Code's terminal or from the host:
 devcontainer exec --workspace-folder . invoke run-playbook --playbook=playbooks/home_assistant.yml
 ----
 
+In a git worktree, start the container with the main checkout's `.git`
+mounted as well. The worktree only points to it, and the tasks need git:
+
+[source,bash]
+----
+G="$(git rev-parse --path-format=absolute --git-common-dir)" && devcontainer up --workspace-folder . --remove-existing-container --mount "type=bind,source=$G,target=$G"
+----
+
 They also work on the host itself if `keepassxc-cli` is installed there.
 Ansible gets the vault password from `scripts/vault-password.sh`, which asks
 KeePass each time; no copy lies in the working tree.
@@ -322,8 +330,8 @@ rotated. Docker gets no bridge network and leaves IP forwarding off: every
 container on this host uses host networking.
 
 | `mqtt_broker.yml`
-| The Mosquitto MQTT broker as a container, on the loopback address only;
-see <<mqtt-broker>>.
+| The Mosquitto MQTT broker as a container, on the loopback address and, with
+a login, on the home network; see <<mqtt-broker>>.
 
 | `home_assistant.yml`
 | Home Assistant as a container, on port 8123; see <<home-assistant>>.
@@ -398,6 +406,15 @@ the noise of USB3.
 | `mqtt_broker_dir`
 | `/srv/mosquitto`
 | The broker's Compose project, configuration and data.
+
+| `mqtt_broker_clients`
+| `[]`
+| Devices on the home network that may connect, each with `name` and
+`password`; see <<mqtt-network-clients>>.
+
+| `mqtt_broker_network_port`
+| `1884`
+| Port for these devices.
 
 | `home_assistant_image`
 | `ghcr.io/home-assistant/home-assistant:<version>@sha256:<digest>`
@@ -534,14 +551,14 @@ on.
 == MQTT broker
 
 Mosquitto runs as the container `mosquitto` and is the channel between
-Home Assistant and the services on the host.
+Home Assistant, the services on the host and the PCs that report to Home
+Assistant.
 
-* Address: `127.0.0.1`, port `1883`, plain MQTT. It listens on the
-loopback address only: processes on the Pi, Home Assistant included,
-reach it; no other device on the network does.
-* No user name, no password and no TLS. Anonymous clients are accepted
-because nothing outside the Pi can connect, and every process on the Pi
-is deployed by this repository.
+* On the Pi: `127.0.0.1`, port `1883`, plain MQTT, for Home Assistant and the
+host's services. No user name and no password: no other device can reach
+this port, and every process on the Pi is deployed by this repository.
+* On the home network: port `1884` on the Pi's IPv4 addresses, only with a
+login (<<mqtt-network-clients>>). Without any login this port is closed.
 * Retained messages are kept in `/srv/mosquitto/data` and survive a restart
 of the broker.
 
@@ -557,9 +574,39 @@ sudo docker exec mosquitto mosquitto_pub -h 127.0.0.1 -t test -r -n
 
 The last command clears the retained message again.
 
+[#mqtt-network-clients]
+=== Devices on the home network
+
+`mqtt_broker_clients` in `host_vars/yogsothoth.yml` lists them. A device
+without a password is left out. Set one per device, then run the playbook:
+
+[source,bash]
+----
+invoke set-secret --name mqtt_broker_password_cthugha --generate
+invoke run-playbook --playbook=playbooks/mqtt_broker.yml
+----
+
+Each login may use only its own device's topics:
+`homeassistant/+/<name>/#` and `hass.agent/+/<name>/#`, and the same with
+`<name>-satellite`. In https://www.hass-agent.io/[HASS.Agent] on the PC, set:
+
+* the broker: the Pi's IP address, port `1884`, TLS off. Use the IP address:
+`yogsothoth.local` usually does not resolve through a VPN;
+* user name: the `name` from the list; password: the one in KeePass;
+* the device name: exactly the same `name`. Topics are case-sensitive, and
+Windows often reports its name in capitals;
+* for the Satellite Service, which also reports when nobody is logged in: the
+same login, and the device name `<name>-satellite`.
+
+With another device name HASS.Agent connects, but Home Assistant never shows
+its sensors.
+
+There is no TLS: passwords and values cross the home network readable. From
+outside, connect through the VPN; never forward the port in the router.
+
 Files: `/srv/mosquitto/compose.yaml` (the Compose project),
-`/srv/mosquitto/config/mosquitto.conf` (written by the playbook; a change
-restarts the broker) and `/srv/mosquitto/data/` (the broker's database).
+`/srv/mosquitto/config/` (`mosquitto.conf`, the logins in `passwd` and their
+topics in `acl`, written by the playbook; a change restarts the broker) and `/srv/mosquitto/data/` (the broker's database).
 `sudo docker compose down` in `/srv/mosquitto` removes the container and
 keeps the data.
 
@@ -599,6 +646,9 @@ time zone, and the location if it is set;
 (<<mqtt-broker>>);
 * _Model Context Protocol_, the MCP server for AI assistants (<<mcp-server>>);
 * _AVM FRITZ!SmartHome_, once it has a password (below);
+* the _Energy_ dashboard with the prices in `home_assistant_electricity`
+(<<power-consumption>>), and the dashboards in `home_assistant_dashboards`
+(<<dashboards>>);
 * _Bluetooth_, which Home Assistant adds on its own for `hci0`, is disabled.
 It cannot use the adapter without D-Bus and `NET_ADMIN`, and would log
 `Failed to force stop scanner` every few seconds. The adapter belongs to the
@@ -649,6 +699,7 @@ in the UI stay. To apply a changed file, delete the dashboard under
 _Settings → Dashboards_ and run the playbook; edits made in the UI are lost
 then.
 
+[#maintenance-dashboard]
 _Maintenance_ (`maintenance.yaml`) lists only what needs attention: active
 problem sensors (printer, washer, the Pi's power supply), unreachable devices,
 batteries at 20 % or less, missing or failed backups, a due drum clean, the
@@ -657,6 +708,68 @@ pending updates; otherwise it says that all is fine. It finds batteries,
 updates and problem sensors by itself. The limits are at the top of its
 template. Hue lamps, phones and media players may be unreachable without
 being listed.
+
+_Network & server_ (`network.yaml`) shows the FRITZ!Box connection and
+throughput, Pi-hole, and the Pi's own temperature, memory, disk, Wi-Fi signal
+and power supply. It can switch the guest Wi-Fi, and Pi-hole's blocking after a
+confirmation. It uses the entities of the _FRITZ!Box Tools_ and _Pi-hole_
+integrations, which are added in the UI, and of the Pi's host agent.
+
+[#climate-dashboard]
+_Climate_ (`home-climate`) shows temperature and humidity of the bedroom and
+the living room, now and over the last 24 hours and 30 days, and the weather
+forecast. It calculates each room's dew point with the Magnus formula and
+compares it with the one outdoors: airing out lowers the humidity if the dew
+point outdoors is at least 3 °C below the room's, changes little if it is less
+than that below, and adds moisture otherwise. From 60 % humidity on it warns of
+mould if the humidity stays there; the seven-day averages tell whether it does.
+Both thresholds are at the top of the template in
+`roles/home_assistant/files/dashboards/climate.yaml`. The smart plugs measure
+their own temperature, not the room's, so they are left out.
+
+[#pcs-dashboard]
+_PCs_ (`windows-pcs.yaml`) shows load, memory, drives, GPU and pending updates
+of the Windows PCs Cthugha, Azathoth and Hastur, the power use of the first two
+from their smart plugs, and Hastur's battery. The values come from
+https://www.hass-agent.io/[HASS.Agent] on each PC, over MQTT. It needs these
+sensors, with exactly these entity names: `cpuload`, `gpuload`, `memoryusage`,
+`storage`, `windowsupdates`, on Hastur also `battery`, and two PowerShell
+sensors, because HASS.Agent's own GPU temperature stays at 0:
+
+* `gputemp`, with device class `temperature`, unit `°C` and state class
+`measurement` in the advanced settings;
+* `gpumemory`, with `data_size`, `MiB` and `measurement`.
+
+With an NVIDIA card, their commands are:
+
+[source,powershell]
+----
+nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits
+nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits
+----
+
+Hastur has an integrated AMD GPU. Its temperature comes from
+https://github.com/LibreHardwareMonitor/LibreHardwareMonitor[Libre Hardware Monitor],
+which must be running there with _Options → Remote Web Server → Run_ on;
+otherwise the value is unknown. `temperature/4` is _GPU VR SoC_, the only one it
+offers for this GPU. Keep the time limits and look the sensor up as below: Libre
+Hardware Monitor never answers a request for a sensor that does not exist, which
+can hold up HASS.Agent's other sensors. Use single quotes, as
+HASS.Agent drops double ones. The two commands, each on one line:
+
+[source,powershell]
+----
+$ProgressPreference='SilentlyContinue'; $u='http://localhost:8085'; $id=[regex]::Match((Invoke-WebRequest ($u+'/data.json') -UseBasicParsing -TimeoutSec 5).Content,'/gpu-amd/\d+/temperature/4').Value; if($id){[math]::Round((Invoke-RestMethod ($u+'/Sensor?action=Get&id='+$id) -TimeoutSec 5).value)}
+$ProgressPreference='SilentlyContinue'; [math]::Round((Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory | Measure-Object DedicatedUsage,SharedUsage -Sum | Measure-Object Sum -Sum).Sum / 1MB)
+----
+
+[#printer-dashboard]
+_Bambu Lab A1_ (`bambu-a1`) shows the printer, its AMS Lite, the K values and
+its warnings. Entity IDs hold the printer's serial number, so
+`roles/home_assistant/files/dashboards/bambu-a1.yaml` has the placeholder
+`@PRINTER@`, and the playbook looks the rest up in Home Assistant by the
+dashboard's `device`. The printer has to be added first; until then the
+playbook skips the dashboard and says so.
 
 [#mcp-server]
 *MCP server.* AI assistants reach Home Assistant at
@@ -669,10 +782,75 @@ reading, choose _Configure_ on the integration; the playbook does not change
 that back. The connection is unencrypted HTTP, for the home network only.
 `home_assistant_mcp_server: false` leaves the integration out.
 
+[#power-consumption]
+*Power consumption.* Three FRITZ!Smart Energy 200 plugs measure what is
+plugged into them: Cthugha, Azatoth and Lavalamps. Each plug counts kWh
+itself (`sensor.power_<name>_1_energy`); Home Assistant reads that counter
+through the FRITZ!Box and takes the difference between two times. The entities
+without `_1` are FRITZ!Box groups with the same reading; using both counts
+everything twice.
+
+The playbook sets the prices and the _Energy_ dashboard up from
+`home_assistant_electricity`, but only while _Energy_ is not configured. After
+that, change prices in Home Assistant, and in the variable for the next
+rebuild:
+
+* 0.3494 EUR/kWh, for each plug under _Settings → Dashboards → Energy_. Home
+Assistant adds up the cost in `sensor.power_<name>_1_energy_cost`, from the
+moment the price was set and not for earlier consumption. A new price applies
+from then on.
+* 114.24 EUR base price per year, in the template helper
+`sensor.electricity_base_price`, which grows by 0.313 EUR a day:
+`+{{ ((now() - as_datetime('2026-01-01T00:00:00+01:00')).total_seconds() /
+86400 * 114.24 / 365) | round(3) }}+`. To change it, start again from the
+current value, or the change is booked on one day. The base price is for the
+whole home, so it is not split between the plugs.
+
+The _Energy_ dashboard lists the plugs as grid connections, because there is
+no meter for the whole home; its total is the plugs', not the home's. The
+source _Base price_ has a helper that always reads 0 kWh
+(`sensor.electricity_base_price_energy`), so that its cost is in the total.
+
+The dashboard _Power_ (<<dashboards>>) graphs kWh and euro per day and month.
+Its content is `roles/home_assistant/files/dashboards/power.yaml`.
+
+`invoke run-playbook --playbook=playbooks/home_assistant.yml` recreates all of
+this on a new host, where the plugs need the same names in the FRITZ!Box.
+Recorded consumption and cost are in Home Assistant's database and start again
+at zero.
+
 The Pi 4 has 2 GB of RAM. If memory gets tight, keep less history: lower
 `purge_keep_days` under `recorder:` in
 `/srv/homeassistant/config/configuration.yaml` (default 10 days). That file
 is Home Assistant's and yours; the playbook never touches it.
+
+[#washing-machine]
+*Washing machine.* The dashboard _Washer_ shows what the washer/dryer is doing,
+how often it washes, with which programmes and settings, and its errors. The
+live values are the entities `sensor.lg_washer_*`.
+
+The washer itself reports no history, and Home Assistant keeps states for 10
+days. The automation _Washer log_ therefore records each run when it ends, in
+one retained MQTT message (`washer_log/state`) behind the sensors
+`sensor.washer_log_*`: totals, runs and minutes per programme, the last 20
+runs and the last 20 errors. The totals also go into Home Assistant's long-term
+statistics, which are not purged. Details:
+
+* a run that is switched off before spinning or drying is listed as _Stopped_
+and not counted as a wash; one shorter than 5 minutes is dropped;
+* _Drying_ and _Drum Clean_ are listed as programmes but are not washes;
+* a run that ends while Home Assistant is off or restarting is recorded at the
+next change of the washer's status, so its time can be too long.
+
+The washer reports no energy or water consumption. For its energy it needs a
+metering plug that is rated for its heating.
+
+Neither is installed by the playbook. The automation is
+`roles/home_assistant/files/automations/washer_log.yaml`: append it to
+`/srv/homeassistant/config/automations.yaml`, reload the automations and run
+_Washer log_ once by hand, which creates the sensors. The dashboard is
+`roles/home_assistant/files/dashboards/washing-machine.yaml`: paste it into the
+raw configuration editor of a new dashboard.
 
 New Home Assistant versions arrive as pull requests; see
 <<image-updates>>, which also covers enabling Renovate for this

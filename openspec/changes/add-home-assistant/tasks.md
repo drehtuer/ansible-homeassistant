@@ -11,6 +11,8 @@
 - [x] 2.2 Verify from another LAN device that port 1883 on the Pi refuses connections
 - [x] 2.3 Restart the broker container and verify the retained `test` message is still delivered; then clear it
 - [x] 2.4 Add `playbooks/mqtt_broker.yml` and a `README.adoc` section on the broker (address, no credentials, loopback only); verify `invoke lint` passes and the document renders without warnings
+- [x] 2.5 Add the network listener with logins and topic limits (`mqtt_broker_clients`); verify in a throwaway container of the pinned image that anonymous and wrong logins are refused, foreign topics are rejected, and loopback clients still need no login
+- [ ] 2.6 Deploy it to the Pi and verify a PC's HASS.Agent sensors appear in Home Assistant
 
 ## 3. Home Assistant
 
@@ -22,6 +24,8 @@
 - [x] 3.6 Add the MCP server integration (`home_assistant_mcp_server`); verify on the Pi that `/api/mcp` lists its tools with an administrator's token and answers 401 without one
 - [x] 3.7 Install Marketplace integrations (`home_assistant_marketplace`, `greghesp/ha-bambulab`); verify on the Pi that it is loaded after the restart and that a run after a restart reports `changed=0`
 - [x] 3.8 Mount `/srv/homeassistant/media` at `/media`; verify on the Pi that a file written there survives recreating the container
+- [ ] 3.9 Create the dashboards in `home_assistant_dashboards`; verify on a throwaway container that each is created once and a second run keeps an edited dashboard, and on the Pi that _Power_ shows its graphs and that a run with the dashboards there reports `changed=0`
+- [x] 3.10 Configure the energy dashboard from `home_assistant_electricity`; verify on a throwaway container that the result equals the settings on the Pi and that a second run keeps a changed price
 
 ## 4. Integration on the Pi
 
