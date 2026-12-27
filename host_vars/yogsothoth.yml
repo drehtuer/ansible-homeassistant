@@ -38,13 +38,19 @@ home_assistant_electricity:
       energy: sensor.power_lavalamps_1_energy
       power: sensor.power_lavalamps_1_power
 
-# Consumption and cost of these plugs, as graphs.
+# Created if missing, never changed afterwards (README.adoc, "Dashboards").
 home_assistant_dashboards:
   - url_path: power-consumption
     title: Power
     icon: mdi:lightning-bolt
     config: >-
       {{ lookup('ansible.builtin.file', 'dashboards/power.yaml')
+         | from_yaml }}
+  - url_path: home-climate
+    title: Climate
+    icon: mdi:home-thermometer
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/climate.yaml')
          | from_yaml }}
 
 home_assistant_owner_password: !vault |

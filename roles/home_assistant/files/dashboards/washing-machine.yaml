@@ -1,0 +1,227 @@
+# Dashboard "Washer": what the washing machine is doing, how often it runs,
+# with which programmes, and its errors. The sensors sensor.washer_log_* come
+# from the automation in ../automations/washer_log.yaml. See README.adoc,
+# "Washing machine".
+views:
+  - title: Washer
+    path: washer
+    icon: mdi:washing-machine
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Now
+            icon: mdi:washing-machine
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: binary_sensor.lg_washer_error
+                state: "on"
+            card:
+              type: tile
+              entity: sensor.lg_washer_error_message
+              name: Error
+              color: red
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.lg_washer_status
+            name: Status
+            color: blue
+          - type: tile
+            entity: sensor.lg_washer_course
+            name: Programme
+          - type: tile
+            entity: sensor.lg_washer_remaining_time
+            name: Time left
+          - type: tile
+            entity: sensor.lg_washer_initial_time
+            name: Total time
+          - type: markdown
+            content: >-
+              {% set c = state_attr('sensor.washer_log_washes', 'current') %}
+              {% if c %}
+              {% set left = states('sensor.lg_washer_remaining_time')
+                            | int(0) %}
+              {% set end = now() + timedelta(minutes=left) %}
+              Started
+              **{{ as_timestamp(c.start) | timestamp_custom('%H:%M') }}**,
+              done about **{{ end.strftime('%H:%M') }}**
+
+              {{ [c.programme, c.temp, c.spin,
+                  'drying: ' ~ c.dry if c.dry else '']
+                 | select | join(' · ') }}
+              {% else %}
+              Not running.
+              {% endif %}
+          - type: tile
+            entity: binary_sensor.lg_washer_door_lock
+            name: Door
+          - type: tile
+            entity: binary_sensor.lg_washer_child_lock
+            name: Child lock
+          - type: history-graph
+            title: Phases, last 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.lg_washer_status
+                name: Status
+      - type: grid
+        cards:
+          - type: heading
+            heading: How often
+            icon: mdi:calendar-sync
+          - type: statistic
+            entity: sensor.washer_log_washes
+            name: This week
+            stat_type: change
+            period:
+              calendar:
+                period: week
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.washer_log_washes
+            name: This month
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.washer_log_washes
+            name: This year
+            stat_type: change
+            period:
+              calendar:
+                period: year
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.washer_log_dryings
+            name: Dryings (month)
+            stat_type: change
+            period:
+              calendar:
+                period: month
+            grid_options:
+              columns: 6
+          - type: markdown
+            content: >-
+              {% set runs = state_attr('sensor.washer_log_washes', 'runs')
+                            | default([], true) %}
+              {% if runs %}
+              Last run
+              **{{ as_timestamp(runs[0].start)
+                   | timestamp_custom('%a %d %b, %H:%M') }}**
+              {%- if runs | count > 1 %}
+              {%- set days = (as_timestamp(runs[0].start)
+                              - as_timestamp(runs[-1].start)) / 86400 %},
+              on average one every
+              **{{ (days / (runs | count - 1)) | round(1) }} days**
+              over the last {{ runs | count }}
+              {%- endif %}.
+              {% else %}
+              No run recorded yet.
+              {% endif %}
+          - type: statistics-graph
+            title: Per week
+            chart_type: bar
+            stat_types: [change]
+            period: week
+            days_to_show: 90
+            entities:
+              - entity: sensor.washer_log_washes
+                name: Washes
+              - entity: sensor.washer_log_dryings
+                name: Dryings
+          - type: statistics-graph
+            title: Per month
+            chart_type: bar
+            stat_types: [change]
+            period: month
+            days_to_show: 365
+            entities:
+              - entity: sensor.washer_log_washes
+                name: Washes
+              - entity: sensor.washer_log_dryings
+                name: Dryings
+          - type: tile
+            entity: sensor.washer_log_running_time
+            name: Running time
+          - type: tile
+            entity: sensor.lg_washer_washes_since_drum_clean
+            name: Since drum clean
+      - type: grid
+        cards:
+          - type: heading
+            heading: Programmes
+            icon: mdi:format-list-bulleted
+          - type: markdown
+            content: |-
+              {% set programmes = state_attr('sensor.washer_log_washes',
+                                             'programmes')
+                                  | default({}, true) %}
+              {% if programmes %}
+              | Programme | Runs | Average | Last |
+              |:--|--:|--:|:--|
+              {%- for name, p in programmes | dictsort(by='key')
+                                 | sort(attribute='1.runs', reverse=true) %}
+              {%- set average = (p.minutes / p.runs) | int %}
+              | {{ name }} | {{ p.runs }} | {{
+                '%d:%02d' % (average // 60, average % 60) }} | {{
+                as_timestamp(p.last) | timestamp_custom('%d %b %Y') }} |
+              {%- endfor %}
+              {% else %}
+              No run recorded yet.
+              {% endif %}
+          - type: heading
+            heading: Last runs
+            icon: mdi:history
+          - type: markdown
+            content: |-
+              {% set runs = state_attr('sensor.washer_log_washes', 'runs')
+                            | default([], true) %}
+              {% if runs %}
+              | Start | Programme | Settings | Time | Result |
+              |:--|:--|:--|--:|:--|
+              {%- for r in runs %}
+              | {{ as_timestamp(r.start)
+                   | timestamp_custom('%d&nbsp;%b %H:%M') }} | {{
+                r.programme }} | {{
+                [r.temp, r.spin, 'dry: ' ~ r.dry if r.dry else '']
+                | select | join(', ') }} | {{
+                '%d:%02d' % (r.minutes // 60, r.minutes % 60) }} | {{
+                r.result }} |
+              {%- endfor %}
+              {% else %}
+              No run recorded yet.
+              {% endif %}
+          - type: heading
+            heading: Errors
+            icon: mdi:alert-circle-outline
+          - type: tile
+            entity: sensor.lg_washer_error_message
+            name: Error now
+          - type: tile
+            entity: sensor.washer_log_errors
+            name: Errors in total
+          - type: markdown
+            content: |-
+              {% set errors = state_attr('sensor.washer_log_washes',
+                                         'error_log')
+                              | default([], true) %}
+              {% if errors %}
+              | When | Error | Programme |
+              |:--|:--|:--|
+              {%- for e in errors %}
+              | {{ as_timestamp(e.time)
+                   | timestamp_custom('%d %b %Y %H:%M') }} | {{
+                e.error }} | {{ e.programme }} |
+              {%- endfor %}
+              {% else %}
+              No error recorded.
+              {% endif %}
