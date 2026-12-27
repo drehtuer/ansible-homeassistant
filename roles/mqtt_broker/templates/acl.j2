@@ -1,0 +1,16 @@
+# Managed by Ansible (role mqtt_broker).
+#
+# Lines before the first `user` are for clients without a login: Home
+# Assistant and the host's services, on the loopback listener only.
+topic readwrite #
+topic read $SYS/#
+{% for client in mqtt_broker_active_clients %}
+
+# HASS.Agent, and its Satellite Service as "<name>-satellite". Topics are
+# case-sensitive.
+user {{ client.name }}
+{% for device in [client.name, client.name ~ '-satellite'] %}
+topic readwrite homeassistant/+/{{ device }}/#
+topic readwrite hass.agent/+/{{ device }}/#
+{% endfor %}
+{% endfor %}

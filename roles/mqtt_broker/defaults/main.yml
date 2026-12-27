@@ -8,3 +8,15 @@ mqtt_broker_image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a
 
 # The Compose project and the broker's state, on the USB disk.
 mqtt_broker_dir: /srv/mosquitto
+
+# Devices on the home network that may connect, each as
+#   - name: <login, and the device's name in HASS.Agent>
+#     password: <vaulted>
+# With at least one the broker also listens on mqtt_broker_network_port, on
+# every IPv4 address of the host. A client without a password is left out.
+mqtt_broker_clients: []
+
+# Not 1883: that port is taken on the loopback address, and a listener for
+# all addresses cannot share it. Binding only the Wi-Fi address instead would
+# fail when the broker starts before the Wi-Fi is up.
+mqtt_broker_network_port: 1884

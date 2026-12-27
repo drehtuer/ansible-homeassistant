@@ -1,0 +1,3 @@
+{% for client in mqtt_broker_active_clients %}
+{{ client.name }}:{{ client.password | mosquitto_password(inventory_hostname ~ ':' ~ client.name) }}
+{% endfor %}

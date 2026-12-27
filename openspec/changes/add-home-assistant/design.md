@@ -26,7 +26,7 @@ access to the FRITZ!Box and the Hue bridge.
   in Home Assistant's `.storage` and are set up in the UI; a backup and
   restore change will cover rebuilds later.
 - HTTPS or remote access from outside the home network.
-- MQTT authentication or TLS: the broker never leaves loopback.
+- MQTT over TLS: devices connect on the home network or through the VPN.
 
 ## Decisions
 
@@ -37,7 +37,7 @@ access to the FRITZ!Box and the Hue bridge.
 /srv/homeassistant/config/        (Home Assistant's /config, never templated)
 /srv/homeassistant/media/         (Home Assistant's /media)
 /srv/mosquitto/compose.yaml       (role mqtt_broker)
-/srv/mosquitto/config/mosquitto.conf
+/srv/mosquitto/config/            (mosquitto.conf, passwd, acl)
 /srv/mosquitto/data/              (persistence)
 ```
 
@@ -79,7 +79,7 @@ image is what Home Assistant documents and supports for Container installs.
 - Image `eclipse-mosquitto:<version>@sha256:<digest>`, Renovate-managed
   like Home Assistant's.
 - `network_mode: host` with `listener 1883 127.0.0.1` and
-  `allow_anonymous true` in `mosquitto.conf`. Host networking means the
+  `listener_allow_anonymous true` in `mosquitto.conf`. Host networking means the
   listener binds the host's loopback directly, with no Docker port
   publishing and no iptables rules. Alternative considered: bridge network
   with `127.0.0.1:1883:1883` published. Equivalent reachability, but Home
@@ -89,6 +89,15 @@ image is what Home Assistant documents and supports for Container installs.
   role makes `data/` owned by 1883.
 - `restart: unless-stopped`. A changed `mosquitto.conf` restarts the
   container.
+- Devices on the home network (PCs with HASS.Agent) use a second listener,
+  port 1884 on all IPv4 addresses, with a login each and an ACL that limits
+  it to its own topics. Home Assistant and the host's services stay
+  anonymous on loopback. Alternatives considered: one listener with logins
+  for everyone (changes every local client for no gain); port 1883 on the
+  Wi-Fi address (fails when the broker starts before the Wi-Fi is up).
+- The role hashes the passwords itself (a filter plugin), with a salt derived
+  from host and user name: `mosquitto_passwd` picks a random salt, so the file
+  would change on every run.
 
 ### First-start setup through Home Assistant's API
 

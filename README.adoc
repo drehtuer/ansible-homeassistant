@@ -186,6 +186,14 @@ Then run the tasks in the container, in VS Code's terminal or from the host:
 devcontainer exec --workspace-folder . invoke run-playbook --playbook=playbooks/home_assistant.yml
 ----
 
+In a git worktree, start the container with the main checkout's `.git`
+mounted as well. The worktree only points to it, and the tasks need git:
+
+[source,bash]
+----
+G="$(git rev-parse --path-format=absolute --git-common-dir)" && devcontainer up --workspace-folder . --remove-existing-container --mount "type=bind,source=$G,target=$G"
+----
+
 They also work on the host itself if `keepassxc-cli` is installed there.
 Ansible gets the vault password from `scripts/vault-password.sh`, which asks
 KeePass each time; no copy lies in the working tree.
@@ -322,8 +330,8 @@ rotated. Docker gets no bridge network and leaves IP forwarding off: every
 container on this host uses host networking.
 
 | `mqtt_broker.yml`
-| The Mosquitto MQTT broker as a container, on the loopback address only;
-see <<mqtt-broker>>.
+| The Mosquitto MQTT broker as a container, on the loopback address and, with
+a login, on the home network; see <<mqtt-broker>>.
 
 | `home_assistant.yml`
 | Home Assistant as a container, on port 8123; see <<home-assistant>>.
@@ -398,6 +406,15 @@ the noise of USB3.
 | `mqtt_broker_dir`
 | `/srv/mosquitto`
 | The broker's Compose project, configuration and data.
+
+| `mqtt_broker_clients`
+| `[]`
+| Devices on the home network that may connect, each with `name` and
+`password`; see <<mqtt-network-clients>>.
+
+| `mqtt_broker_network_port`
+| `1884`
+| Port for these devices.
 
 | `home_assistant_image`
 | `ghcr.io/home-assistant/home-assistant:<version>@sha256:<digest>`
@@ -534,14 +551,14 @@ on.
 == MQTT broker
 
 Mosquitto runs as the container `mosquitto` and is the channel between
-Home Assistant and the services on the host.
+Home Assistant, the services on the host and the PCs that report to Home
+Assistant.
 
-* Address: `127.0.0.1`, port `1883`, plain MQTT. It listens on the
-loopback address only: processes on the Pi, Home Assistant included,
-reach it; no other device on the network does.
-* No user name, no password and no TLS. Anonymous clients are accepted
-because nothing outside the Pi can connect, and every process on the Pi
-is deployed by this repository.
+* On the Pi: `127.0.0.1`, port `1883`, plain MQTT, for Home Assistant and the
+host's services. No user name and no password: no other device can reach
+this port, and every process on the Pi is deployed by this repository.
+* On the home network: port `1884` on the Pi's IPv4 addresses, only with a
+login (<<mqtt-network-clients>>). Without any login this port is closed.
 * Retained messages are kept in `/srv/mosquitto/data` and survive a restart
 of the broker.
 
@@ -557,9 +574,39 @@ sudo docker exec mosquitto mosquitto_pub -h 127.0.0.1 -t test -r -n
 
 The last command clears the retained message again.
 
+[#mqtt-network-clients]
+=== Devices on the home network
+
+`mqtt_broker_clients` in `host_vars/yogsothoth.yml` lists them. A device
+without a password is left out. Set one per device, then run the playbook:
+
+[source,bash]
+----
+invoke set-secret --name mqtt_broker_password_cthugha --generate
+invoke run-playbook --playbook=playbooks/mqtt_broker.yml
+----
+
+Each login may use only its own device's topics:
+`homeassistant/+/<name>/#` and `hass.agent/+/<name>/#`, and the same with
+`<name>-satellite`. In https://www.hass-agent.io/[HASS.Agent] on the PC, set:
+
+* the broker: the Pi's IP address, port `1884`, TLS off. Use the IP address:
+`yogsothoth.local` usually does not resolve through a VPN;
+* user name: the `name` from the list; password: the one in KeePass;
+* the device name: exactly the same `name`. Topics are case-sensitive, and
+Windows often reports its name in capitals;
+* for the Satellite Service, which also reports when nobody is logged in: the
+same login, and the device name `<name>-satellite`.
+
+With another device name HASS.Agent connects, but Home Assistant never shows
+its sensors.
+
+There is no TLS: passwords and values cross the home network readable. From
+outside, connect through the VPN; never forward the port in the router.
+
 Files: `/srv/mosquitto/compose.yaml` (the Compose project),
-`/srv/mosquitto/config/mosquitto.conf` (written by the playbook; a change
-restarts the broker) and `/srv/mosquitto/data/` (the broker's database).
+`/srv/mosquitto/config/` (`mosquitto.conf`, the logins in `passwd` and their
+topics in `acl`, written by the playbook; a change restarts the broker) and `/srv/mosquitto/data/` (the broker's database).
 `sudo docker compose down` in `/srv/mosquitto` removes the container and
 keeps the data.
 
