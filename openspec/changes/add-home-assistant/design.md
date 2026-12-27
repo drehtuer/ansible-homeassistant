@@ -23,7 +23,7 @@ access to the FRITZ!Box and the Hue bridge.
 **Non-Goals:**
 - Automations and further integrations from Ansible, and changes to a
   dashboard that exists: they live in Home Assistant's `.storage` and are
-  set up in the UI; a backup and restore change will cover rebuilds later.
+  set up in the UI; Home Assistant's own backups cover a rebuild.
 - HTTPS or remote access from outside the home network.
 - MQTT over TLS: devices connect on the home network or through the VPN.
 

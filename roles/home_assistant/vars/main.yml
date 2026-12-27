@@ -27,7 +27,14 @@ home_assistant_setup:
        | combine({'mcp_server': {}} if home_assistant_mcp_server | bool else {})
        | combine({'fritzbox': home_assistant_fritzbox_answers}
                  if home_assistant_fritzbox_password | string | length > 0
-                 else {}) }}
+                 else {})
+       | combine({'webdav': home_assistant_backup_webdav_answers}
+                 if home_assistant_backup_enabled else {}) }}
+  backup: >-
+    {{ {'key': home_assistant_backup_key | string,
+        'time': home_assistant_backup_time,
+        'copies': home_assistant_backup_copies | int}
+       if home_assistant_backup_enabled else {} }}
   marketplace: "{{ home_assistant_marketplace }}"
   electricity: "{{ home_assistant_electricity }}"
   dashboards: "{{ home_assistant_dashboards }}"
@@ -48,3 +55,15 @@ home_assistant_fritzbox_answers:
   username: "{{ home_assistant_fritzbox_username }}"
   password: "{{ home_assistant_fritzbox_password }}"
   verify_ssl: false
+home_assistant_backup_webdav_answers:
+  url: "{{ home_assistant_backup_webdav_url }}"
+  username: "{{ home_assistant_backup_webdav_username }}"
+  password: "{{ home_assistant_backup_webdav_password }}"
+  backup_path: "{{ home_assistant_backup_webdav_path }}"
+  verify_ssl: true
+
+# Both or nothing: a backup only on the Pi's disk would look like one.
+home_assistant_backup_enabled: >-
+  {{ home_assistant_backup_key | string | length > 0
+     and home_assistant_backup_webdav_url | string | length > 0
+     and home_assistant_backup_webdav_password | string | length > 0 }}

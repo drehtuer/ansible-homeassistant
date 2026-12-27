@@ -26,6 +26,8 @@ CONNECT_ATTEMPTS = 3
 CONNECT_DELAY = 10
 # After a restart was asked for, the old process still answers for a moment.
 RESTART_DELAY = 20
+# How long an integration that was just added may take to offer its storage.
+BACKUP_LOCATION_TIMEOUT = 30
 # In a dashboard: what the entity IDs of its device start with.
 PLACEHOLDER = "@PRINTER@"
 # Template helpers for the electricity base price. Home Assistant derives the
@@ -467,6 +469,42 @@ class HomeAssistant:
                     raise
             self.changes.append(f"dashboard {path} added")
 
+    async def backup_location(self, domain):
+        """Return the ID of an integration's backup location."""
+        for _ in range(BACKUP_LOCATION_TIMEOUT):
+            agents = (await self.command("backup/agents/info"))["agents"]
+            for agent in agents:
+                if agent["agent_id"].startswith(f"{domain}."):
+                    return agent["agent_id"]
+            await asyncio.sleep(1)
+        raise SetupError(f"backups: {domain} offers no backup location, see its integration")
+
+    async def configure_backups(self, backup):
+        """Turn automatic backups on, unless they were set up before."""
+        if not backup:
+            return
+        config = (await self.command("backup/config/info"))["config"]
+        if config["automatic_backups_configured"]:
+            # A restore needs the key that Home Assistant used.
+            if config["create_backup"]["password"] != backup["key"]:
+                self.notes.append(
+                    "the backup encryption key in Home Assistant is not the configured one"
+                )
+            return
+        if not self.check:
+            await self.command(
+                "backup/config/update",
+                automatic_backups_configured=True,
+                create_backup={
+                    "agent_ids": ["backup.local", await self.backup_location("webdav")],
+                    "include_database": True,
+                    "password": backup["key"],
+                },
+                retention={"copies": backup["copies"], "days": None},
+                schedule={"recurrence": "daily", "time": backup["time"]},
+            )
+        self.changes.append("automatic backups configured")
+
     async def restart(self):
         """Restart Home Assistant, which loads newly installed integrations."""
         # It is often gone before it answers.
@@ -517,6 +555,7 @@ class HomeAssistant:
             if self.settings["disable_bluetooth"]:
                 await self.disable_bluetooth(wait=first_start)
             await self.configure_energy(self.settings["electricity"])
+            await self.configure_backups(self.settings["backup"])
             await self.add_dashboards(self.settings["dashboards"])
             await self.install_from_marketplace(self.settings["marketplace"], first_start)
             if self.restart_needed:

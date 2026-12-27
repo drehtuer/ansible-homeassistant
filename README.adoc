@@ -624,7 +624,7 @@ The playbook creates the directory and never writes a file in it, so a
 re-run or a recreated container keeps everything set up in the UI. Local
 media (`/media` in Home Assistant) is in `/srv/homeassistant/media`.
 `sudo docker compose down` in `/srv/homeassistant` removes the container
-and keeps both directories. Backups of them are not set up yet.
+and keeps both directories. <<backups>> covers the first one.
 
 The container is not privileged and gets no devices and no access to the
 host's D-Bus: the Bluetooth adapter and the sound devices belong to the
@@ -649,6 +649,7 @@ time zone, and the location if it is set;
 * the _Energy_ dashboard with the prices in `home_assistant_electricity`
 (<<power-consumption>>), and the dashboards in `home_assistant_dashboards`
 (<<dashboards>>);
+* automatic backups, once they have a key and a place to go (<<backups>>);
 * _Bluetooth_, which Home Assistant adds on its own for `hci0`, is disabled.
 It cannot use the adapter without D-Bus and `NET_ADMIN`, and would log
 `Failed to force stop scanner` every few seconds. The adapter belongs to the
@@ -779,6 +780,51 @@ its warnings. Entity IDs hold the printer's serial number, so
 `@PRINTER@`, and the playbook looks the rest up in Home Assistant by the
 dashboard's `device`. The printer has to be added first; until then the
 playbook skips the dashboard and says so.
+
+[#backups]
+=== Backups
+
+Home Assistant backs itself up every night at 01:30, encrypted: settings,
+integrations with their logins, dashboards, automations and the history. It
+keeps the last 14 on the Pi (`/srv/homeassistant/config/backups`) and 14 in
+the folder `backups` of the Nextcloud account `homeassistant` on `carcosa`.
+`carcosa` backs up Nextcloud at 02:30 and copies that to `celaeno`.
+
+Not included: `/srv/homeassistant/media`, the MQTT broker's data and anything
+else on the Pi.
+
+To set it up, create the Nextcloud account `homeassistant`, log in as that
+account and create an app password under _Personal settings → Security_. Then:
+
+[source,bash]
+----
+invoke set-secret --name home_assistant_backup_key --generate
+invoke set-secret --name home_assistant_backup_webdav_url
+invoke set-secret --name home_assistant_backup_webdav_password
+invoke run-playbook --playbook=playbooks/home_assistant.yml
+----
+
+The address is
+`https://<Nextcloud>/remote.php/dav/files/homeassistant/`, the password the
+app password. Without all three, nothing is set up. The playbook only turns
+backups on; later changes under _Settings → System → Backups_ stay. If the key
+is changed there, the playbook reports that it differs from the vaulted one:
+backups can only be restored with the key they were made with.
+
+*Restoring*, on a rebuilt Pi:
+
+. Set `home_assistant_image` to the version that made the backup, and
+`home_assistant_backup_key` to `""` on the command line
+(`-e home_assistant_backup_key=`), so that no new backups start. Run
+`home_assistant.yml`.
+. Download the newest `.tar` from the Nextcloud account, through Nextcloud: it
+encrypts its files on `carcosa`'s disk, and so in `celaeno`'s copy. A file taken
+directly from either cannot be used. Without `carcosa`, restore Nextcloud from
+`celaeno` first, with its configuration and its whole data directory.
+. In Home Assistant, open _Settings → System → Backups_, upload the file,
+restore it with the history and enter the key from KeePass.
+. Log in with the owner's password from the time of the backup, and run the
+playbook again.
 
 [#mcp-server]
 *MCP server.* AI assistants reach Home Assistant at
