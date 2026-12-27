@@ -41,7 +41,8 @@ Plans and requirements live in `openspec/`.
 `bluetooth_sink`, `upnp_renderer`, `host_agent`.
 
 | `requirements.yml`
-| The Ansible collections the playbooks use (`community.docker`), pinned.
+| The Ansible collections the playbooks use (`community.docker` and its
+dependency), pinned and fetched from GitHub.
 
 | `host_agent/pi_agent/`
 | The host agent, a Python program deployed by the `host_agent` role; see
@@ -85,7 +86,7 @@ In a clone made without `--recurse-submodules`, fetch the submodule with
 | Task | What it does
 
 | `uv run invoke collections`
-| Installs the collections pinned in `requirements.yml` into
+| Installs the collections pinned in `requirements.yml` from GitHub into
 `.ansible/collections`, the only collection path `ansible.cfg` names. The
 two tasks below run it first; run it yourself before calling
 `ansible-playbook` directly.
@@ -135,9 +136,9 @@ git add vendor/ansible-workstation
 The images of Home Assistant and the MQTT broker are pinned by version and
 digest in `home_assistant_image` and `mqtt_broker_image` (<<variables>>).
 Renovate opens one pull request per image that moves both; the
-`community.docker` collection in `requirements.yml` is updated the same
-way. After merging, run the image's playbook: it pulls the new image and
-recreates the container, which keeps its state on the host.
+collections in `requirements.yml` are updated the same way. After merging,
+run the image's playbook: it pulls the new image and recreates the
+container, which keeps its state on the host.
 
 Renovate reads `.github/renovate.json5` only once the Renovate GitHub app is
 enabled for this repository, a one-time step in the app's settings on
