@@ -30,6 +30,12 @@ home_assistant_dashboards:
     config: >-
       {{ lookup('ansible.builtin.file', 'dashboards/climate.yaml')
          | from_yaml }}
+  - url_path: network-server
+    title: Network & server
+    icon: mdi:server-network
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/network.yaml')
+         | from_yaml }}
 
 home_assistant_owner_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256
