@@ -30,6 +30,12 @@ home_assistant_dashboards:
     config: >-
       {{ lookup('ansible.builtin.file', 'dashboards/climate.yaml')
          | from_yaml }}
+  - url_path: home-lights
+    title: Lights
+    icon: mdi:lamps
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/lights.yaml')
+         | from_yaml }}
 
 home_assistant_owner_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256

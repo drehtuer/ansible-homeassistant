@@ -1,0 +1,186 @@
+---
+# Dashboard "Lights": brightness and colour temperature per room, the scenes
+# and one button for everything. The bedroom's and bathroom's single bulbs
+# show only while they are unavailable: the Hue room still says "on" then.
+views:
+  - title: Lights
+    path: lights
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Living room
+            heading_style: title
+            icon: mdi:sofa
+          - type: tile
+            entity: light.living_room_living_room
+            name: Living room
+            features_position: bottom
+            features:
+              - type: light-brightness
+              - type: light-color-temp
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: light.living_room_livingroom1
+            name: Bulb 1
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: light.living_room_livingroom_2
+            name: Bulb 2
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: light.living_room_table_living_room_table
+            name: Table light
+            icon: mdi:table-furniture
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: switch.power_lavalamps_1
+            name: Lava lamps
+            icon: mdi:lava-lamp
+            grid_options:
+              columns: 6
+          - type: button
+            entity: scene.living_room_living_room_energize
+            name: Energize
+            icon: mdi:white-balance-sunny
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: scene.turn_on
+              target:
+                entity_id: scene.living_room_living_room_energize
+            grid_options:
+              columns: 4
+              rows: 2
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bedroom
+            heading_style: title
+            icon: mdi:bed
+          - type: tile
+            entity: light.bedroom_bedroom
+            name: Bedroom
+            features_position: bottom
+            features:
+              - type: light-brightness
+              - type: light-color-temp
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: light.bedroom_bedroom1
+            name: Bedroom bulb
+            grid_options:
+              columns: 12
+            visibility:
+              - condition: state
+                entity: light.bedroom_bedroom1
+                state: unavailable
+          - type: tile
+            entity: light.bed_bed
+            name: Bed
+            features_position: bottom
+            features:
+              - type: light-brightness
+              - type: light-color-temp
+            grid_options:
+              columns: 12
+          - type: button
+            entity: scene.bed_bed_read
+            name: Read
+            icon: mdi:book-open-variant
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: scene.turn_on
+              target:
+                entity_id: scene.bed_bed_read
+            grid_options:
+              columns: 4
+              rows: 2
+          - type: button
+            entity: scene.bed_bed_concentrate
+            name: Concentrate
+            icon: mdi:head-lightbulb
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: scene.turn_on
+              target:
+                entity_id: scene.bed_bed_concentrate
+            grid_options:
+              columns: 4
+              rows: 2
+          - type: button
+            entity: scene.bed_bed_dimmed
+            name: Dimmed
+            icon: mdi:weather-night
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: scene.turn_on
+              target:
+                entity_id: scene.bed_bed_dimmed
+            grid_options:
+              columns: 4
+              rows: 2
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bathroom
+            heading_style: title
+            icon: mdi:shower
+          - type: tile
+            entity: light.bathroom_bathroom
+            name: Bathroom
+            features_position: bottom
+            features:
+              - type: light-brightness
+              - type: light-color-temp
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: light.bathroom_bathroom1
+            name: Bathroom bulb
+            grid_options:
+              columns: 12
+            visibility:
+              - condition: state
+                entity: light.bathroom_bathroom1
+                state: unavailable
+          - type: heading
+            heading: Printer
+            heading_style: title
+            icon: mdi:printer-3d
+          - type: tile
+            entity: light.a1_03900d690533158_chamber_light
+            name: Chamber light
+            grid_options:
+              columns: 12
+          - type: heading
+            heading: Everything
+            heading_style: title
+            icon: mdi:home-lightbulb
+          - type: button
+            name: All lights off
+            icon: mdi:lightbulb-group-off
+            tap_action:
+              action: perform-action
+              perform_action: homeassistant.turn_off
+              target:
+                entity_id:
+                  - light.living_room_living_room
+                  - light.living_room_table_living_room_table
+                  - light.bedroom_bedroom
+                  - light.bed_bed
+                  - light.bathroom_bathroom
+                  - switch.power_lavalamps_1
+            grid_options:
+              columns: 12
+              rows: 2

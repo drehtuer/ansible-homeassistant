@@ -661,6 +661,14 @@ Both thresholds are at the top of the template in
 `roles/home_assistant/files/dashboards/climate.yaml`. The smart plugs measure
 their own temperature, not the room's, so they are left out.
 
+[#lights-dashboard]
+_Lights_ (`home-lights`) has brightness and colour temperature for each Hue
+room, the scenes, the lava lamps' smart plug, the printer's chamber light and
+a button that turns everything off except the printer's light. A bulb without
+power is marked as unavailable, although Hue still reports its room as on. On
+a new host the cards show an error until the Hue bridge, the FRITZ!Box and the
+printer are added, with the same entity IDs.
+
 [#mcp-server]
 *MCP server.* AI assistants reach Home Assistant at
 `http://yogsothoth.local:8123/api/mcp` (streamable HTTP) with an access
