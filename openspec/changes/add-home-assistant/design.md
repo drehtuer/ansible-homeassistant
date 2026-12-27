@@ -22,11 +22,10 @@ access to the FRITZ!Box and the Hue bridge.
 
 **Non-Goals:**
 - Automations and further integrations from Ansible, and changes to a
-  dashboard that exists: they live
-  in Home Assistant's `.storage` and are set up in the UI; a backup and
-  restore change will cover rebuilds later.
+  dashboard that exists: they live in Home Assistant's `.storage` and are
+  set up in the UI; a backup and restore change will cover rebuilds later.
 - HTTPS or remote access from outside the home network.
-- MQTT authentication or TLS: the broker never leaves loopback.
+- MQTT over TLS: devices connect on the home network or through the VPN.
 
 ## Decisions
 
@@ -37,7 +36,7 @@ access to the FRITZ!Box and the Hue bridge.
 /srv/homeassistant/config/        (Home Assistant's /config, never templated)
 /srv/homeassistant/media/         (Home Assistant's /media)
 /srv/mosquitto/compose.yaml       (role mqtt_broker)
-/srv/mosquitto/config/mosquitto.conf
+/srv/mosquitto/config/            (mosquitto.conf, passwd, acl)
 /srv/mosquitto/data/              (persistence)
 ```
 
@@ -79,7 +78,7 @@ image is what Home Assistant documents and supports for Container installs.
 - Image `eclipse-mosquitto:<version>@sha256:<digest>`, Renovate-managed
   like Home Assistant's.
 - `network_mode: host` with `listener 1883 127.0.0.1` and
-  `allow_anonymous true` in `mosquitto.conf`. Host networking means the
+  `listener_allow_anonymous true` in `mosquitto.conf`. Host networking means the
   listener binds the host's loopback directly, with no Docker port
   publishing and no iptables rules. Alternative considered: bridge network
   with `127.0.0.1:1883:1883` published. Equivalent reachability, but Home
@@ -89,6 +88,15 @@ image is what Home Assistant documents and supports for Container installs.
   role makes `data/` owned by 1883.
 - `restart: unless-stopped`. A changed `mosquitto.conf` restarts the
   container.
+- Devices on the home network (PCs with HASS.Agent) use a second listener,
+  port 1884 on all IPv4 addresses, with a login each and an ACL that limits
+  it to its own topics. Home Assistant and the host's services stay
+  anonymous on loopback. Alternatives considered: one listener with logins
+  for everyone (changes every local client for no gain); port 1883 on the
+  Wi-Fi address (fails when the broker starts before the Wi-Fi is up).
+- The role hashes the passwords itself (a filter plugin), with a salt derived
+  from host and user name: `mosquitto_passwd` picks a random salt, so the file
+  would change on every run.
 
 ### First-start setup through Home Assistant's API
 
@@ -99,18 +107,28 @@ the host needs no package; the settings go through stdin. It only adds what is
 missing, and logs out at the end. Philips Hue is left to the UI: someone has
 to press the bridge's button.
 
-Dashboards in `home_assistant_dashboards` go through the same API, and only
-if their URL path is not taken: an edit made in the UI is never overwritten.
-The price is that a changed file needs the dashboard deleted first.
-
-The energy dashboard follows the same rule. Each plug is a grid connection of
-its own, because Home Assistant attaches prices to those and not to devices.
+The energy dashboard is set up only while it is not configured. Each plug is a
+grid connection of its own, because Home Assistant attaches prices to those
+and not to devices.
 
 The API's setup dialogs are not a stable interface: an update of Home
 Assistant can add a required field. The run then fails naming the field, and
 Home Assistant keeps running. Alternative considered: writing `.storage`
 files. Rejected: they are private to Home Assistant and must not be changed
 while it runs.
+
+### Dashboards are created once, from a file
+
+A dashboard is a YAML file in `files/dashboards/`, listed in
+`home_assistant_dashboards`. `setup.py` creates it through the WebSocket API
+if nothing is at its address, and never updates it: the UI owns it from then
+on. The price is that a changed file needs the dashboard deleted first. The
+entity IDs of ha-bambulab hold the printer's serial number and this
+repository is public, so the file has a placeholder; `setup.py` finds the one
+printer of the right model in the device and entity registries. With no such
+printer, or several, it skips the dashboard with a note. Alternative
+considered: a `mode: yaml` dashboard. Rejected: it needs `configuration.yaml`,
+which the role never writes, and cannot be edited in the UI.
 
 ## Risks / Trade-offs
 

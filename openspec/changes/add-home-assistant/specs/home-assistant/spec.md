@@ -107,7 +107,7 @@ When `home_assistant_electricity` is set and the energy dashboard has no source 
 - **THEN** the price is unchanged and the run reports `changed=0`
 
 ### Requirement: Dashboards from the repository
-The playbook SHALL create the dashboards listed in `home_assistant_dashboards` that are missing, through Home Assistant's API. It SHALL NOT change or remove a dashboard that exists.
+The playbook SHALL create the dashboards listed in `home_assistant_dashboards` that are missing, through Home Assistant's API. It SHALL NOT change or remove a dashboard that exists, and the repository SHALL NOT hold a device's serial number.
 
 #### Scenario: Dashboard missing
 - **WHEN** the playbook runs and no dashboard has the configured URL path
@@ -117,6 +117,15 @@ The playbook SHALL create the dashboards listed in `home_assistant_dashboards` t
 - **GIVEN** the operator changed the dashboard in the UI
 - **WHEN** the playbook runs again
 - **THEN** the dashboard is unchanged and the run reports `changed=0`
+
+#### Scenario: Dashboard of a printer
+- **GIVEN** the printer has been added to Home Assistant
+- **WHEN** the playbook creates the printer's dashboard
+- **THEN** the dashboard has that printer's entities
+
+#### Scenario: No printer yet
+- **WHEN** the printer has not been added to Home Assistant
+- **THEN** the dashboard is skipped, the playbook says why, and the run succeeds
 
 ### Requirement: Least host access
 The container SHALL NOT run privileged and SHALL NOT be given access to host devices, the host's D-Bus or the Bluetooth adapter; the Bluetooth adapter belongs to the audio player.
