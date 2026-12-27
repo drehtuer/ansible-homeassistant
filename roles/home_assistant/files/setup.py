@@ -26,6 +26,8 @@ CONNECT_ATTEMPTS = 3
 CONNECT_DELAY = 10
 # After a restart was asked for, the old process still answers for a moment.
 RESTART_DELAY = 20
+# In a dashboard: what the entity IDs of its device start with.
+PLACEHOLDER = "@PRINTER@"
 # Template helpers for the electricity base price. Home Assistant derives the
 # entity IDs from the names. The energy dashboard takes a cost only together
 # with a meter, so the base price gets one that stays at 0 kWh.
@@ -411,6 +413,23 @@ class HomeAssistant:
             await self.command("energy/save_prefs", energy_sources=grid, device_consumption=devices)
         self.changes.append("energy dashboard configured")
 
+    async def entity_prefixes(self, device):
+        """Return what the entity IDs of each matching device start with."""
+        devices = {
+            item["id"]
+            for item in await self.command("config/device_registry/list")
+            if item["model"] == device["model"]
+        }
+        before, after = device["entity"].split(PLACEHOLDER)
+        return [
+            entity["entity_id"].removeprefix(before).removesuffix(after)
+            for entity in await self.command("config/entity_registry/list")
+            if entity["platform"] == device["integration"]
+            and entity["device_id"] in devices
+            and entity["entity_id"].startswith(before)
+            and entity["entity_id"].endswith(after)
+        ]
+
     async def add_dashboards(self, dashboards):
         """Add the dashboards that are missing. One that is there stays."""
         if not dashboards:
@@ -420,6 +439,17 @@ class HomeAssistant:
             path = dashboard["url_path"]
             if path in present:
                 continue
+            config = dashboard["config"]
+            if "device" in dashboard:
+                device = dashboard["device"]
+                prefixes = await self.entity_prefixes(device)
+                if len(prefixes) != 1:
+                    self.notes.append(
+                        f"dashboard {path} not created: it needs one {device['model']} of the"
+                        f" integration {device['integration']}, found {len(prefixes)}"
+                    )
+                    continue
+                config = json.loads(json.dumps(config).replace(PLACEHOLDER, prefixes[0]))
             if not self.check:
                 created = await self.command(
                     "lovelace/dashboards/create",
@@ -430,9 +460,7 @@ class HomeAssistant:
                     require_admin=False,
                 )
                 try:
-                    await self.command(
-                        "lovelace/config/save", url_path=path, config=dashboard["config"]
-                    )
+                    await self.command("lovelace/config/save", url_path=path, config=config)
                 except SetupError:
                     # Left empty, the next run would take it for finished.
                     await self.command("lovelace/dashboards/delete", dashboard_id=created["id"])

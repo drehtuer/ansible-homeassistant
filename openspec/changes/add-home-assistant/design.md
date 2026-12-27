@@ -22,9 +22,8 @@ access to the FRITZ!Box and the Hue bridge.
 
 **Non-Goals:**
 - Automations and further integrations from Ansible, and changes to a
-  dashboard that exists: they live
-  in Home Assistant's `.storage` and are set up in the UI; a backup and
-  restore change will cover rebuilds later.
+  dashboard that exists: they live in Home Assistant's `.storage` and are
+  set up in the UI; a backup and restore change will cover rebuilds later.
 - HTTPS or remote access from outside the home network.
 - MQTT over TLS: devices connect on the home network or through the VPN.
 
@@ -108,18 +107,28 @@ the host needs no package; the settings go through stdin. It only adds what is
 missing, and logs out at the end. Philips Hue is left to the UI: someone has
 to press the bridge's button.
 
-Dashboards in `home_assistant_dashboards` go through the same API, and only
-if their URL path is not taken: an edit made in the UI is never overwritten.
-The price is that a changed file needs the dashboard deleted first.
-
-The energy dashboard follows the same rule. Each plug is a grid connection of
-its own, because Home Assistant attaches prices to those and not to devices.
+The energy dashboard is set up only while it is not configured. Each plug is a
+grid connection of its own, because Home Assistant attaches prices to those
+and not to devices.
 
 The API's setup dialogs are not a stable interface: an update of Home
 Assistant can add a required field. The run then fails naming the field, and
 Home Assistant keeps running. Alternative considered: writing `.storage`
 files. Rejected: they are private to Home Assistant and must not be changed
 while it runs.
+
+### Dashboards are created once, from a file
+
+A dashboard is a YAML file in `files/dashboards/`, listed in
+`home_assistant_dashboards`. `setup.py` creates it through the WebSocket API
+if nothing is at its address, and never updates it: the UI owns it from then
+on. The price is that a changed file needs the dashboard deleted first. The
+entity IDs of ha-bambulab hold the printer's serial number and this
+repository is public, so the file has a placeholder; `setup.py` finds the one
+printer of the right model in the device and entity registries. With no such
+printer, or several, it skips the dashboard with a note. Alternative
+considered: a `mode: yaml` dashboard. Rejected: it needs `configuration.yaml`,
+which the role never writes, and cannot be edited in the UI.
 
 ## Risks / Trade-offs
 
