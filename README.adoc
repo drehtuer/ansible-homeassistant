@@ -753,6 +753,15 @@ $ProgressPreference='SilentlyContinue'; $u='http://localhost:8085'; $id=[regex]:
 $ProgressPreference='SilentlyContinue'; [math]::Round((Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory | Measure-Object DedicatedUsage,SharedUsage -Sum | Measure-Object Sum -Sum).Sum / 1MB)
 ----
 
+[#lights-dashboard]
+_Lights_ (`home-lights`) has brightness and colour temperature for each Hue
+room, the scenes, the lava lamps' smart plug, the printer's chamber light and
+a button that turns everything off except the printer's light. A bulb without
+power is marked as unavailable, although Hue still reports its room as on. The
+chamber light's entity ID holds the printer's serial number, so the printer has
+to be added first, as for the dashboard below. The other cards show an error
+until the Hue bridge and the FRITZ!Box are added, with the same entity IDs.
+
 [#printer-dashboard]
 _Bambu Lab A1_ (`bambu-a1`) shows the printer, its AMS Lite, the K values and
 its warnings. Entity IDs hold the printer's serial number, so

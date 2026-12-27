@@ -63,6 +63,16 @@ home_assistant_dashboards:
     config: >-
       {{ lookup('ansible.builtin.file', 'dashboards/climate.yaml')
          | from_yaml }}
+  - url_path: home-lights
+    title: Lights
+    icon: mdi:lamps
+    device:
+      integration: bambu_lab
+      model: A1
+      entity: sensor.@PRINTER@_print_progress
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/lights.yaml')
+         | from_yaml }}
   - url_path: network-server
     title: Network & server
     icon: mdi:server-network
