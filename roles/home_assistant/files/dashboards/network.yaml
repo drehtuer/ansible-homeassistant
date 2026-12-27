@@ -1,0 +1,228 @@
+---
+# Dashboard "Network & server": the FRITZ!Box, Pi-hole and this Pi. Created by
+# home_assistant_dashboards (README.adoc, "Dashboards"). Updates and backups
+# are not here but on the maintenance dashboard.
+views:
+  - title: Network & server
+    path: overview
+    icon: mdi:server-network
+    type: sections
+    max_columns: 3
+    sections:
+      # --- FRITZ!Box ---------------------------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: FRITZ!Box
+            icon: mdi:router-wireless
+          - type: tile
+            entity: binary_sensor.fritz_box_5590_fiber_connection
+            name: Internet
+          - type: tile
+            entity: binary_sensor.fritz_box_5590_fiber_link
+            name: Fibre link
+          - type: tile
+            entity: sensor.fritz_box_5590_fiber_download_throughput
+            name: Download
+            icon: mdi:download
+            color: blue
+          - type: tile
+            entity: sensor.fritz_box_5590_fiber_upload_throughput
+            name: Upload
+            icon: mdi:upload
+            color: orange
+          - type: tile
+            entity: sensor.fritz_box_5590_fiber_connection_uptime
+            name: Last reconnect
+            icon: mdi:lan-connect
+          - type: tile
+            entity: sensor.fritz_box_5590_fiber_cpu_temperature
+            name: CPU temperature
+          - type: tile
+            entity: switch.fritz_box_5590_fiber_wi_fi_guest
+            name: Guest Wi-Fi
+            icon: mdi:wifi-star
+            # Only the switch itself switches, not a tap on the icon.
+            icon_tap_action:
+              action: more-info
+            features_position: inline
+            features:
+              - type: toggle
+            grid_options:
+              columns: full
+          - type: statistics-graph
+            title: Throughput, 24 hours
+            chart_type: line
+            period: 5minute
+            days_to_show: 1
+            stat_types:
+              - mean
+            entities:
+              - entity: sensor.fritz_box_5590_fiber_download_throughput
+                name: Download
+              - entity: sensor.fritz_box_5590_fiber_upload_throughput
+                name: Upload
+            grid_options:
+              columns: full
+          - type: history-graph
+            title: Router temperature, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.fritz_box_5590_fiber_cpu_temperature
+                name: CPU
+            grid_options:
+              columns: full
+
+      # --- Pi-hole -----------------------------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Pi-hole
+            icon: mdi:pi-hole
+          - type: tile
+            entity: binary_sensor.hallway_pi_hole_status
+            name: Status
+          # Not the tile's toggle feature: that one cannot ask first.
+          - type: tile
+            entity: switch.hallway_pi_hole
+            name: Ad blocking
+            icon: mdi:shield-check
+            tap_action: &confirmed_toggle
+              action: toggle
+              confirmation:
+                text: Switch ad blocking on or off for the whole network?
+            icon_tap_action: *confirmed_toggle
+          - type: tile
+            entity: sensor.hallway_pi_hole_dns_queries
+            name: Queries
+          - type: tile
+            entity: sensor.hallway_pi_hole_ads_blocked
+            name: Blocked
+          - type: tile
+            entity: sensor.hallway_pi_hole_ads_percentage_blocked
+            name: Share blocked
+            icon: mdi:percent
+          - type: tile
+            entity: sensor.hallway_pi_hole_dns_unique_clients
+            name: Clients
+            icon: mdi:devices
+          - type: history-graph
+            title: Queries, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.hallway_pi_hole_dns_queries
+                name: Queries
+              - entity: sensor.hallway_pi_hole_ads_blocked
+                name: Blocked
+            grid_options:
+              columns: full
+          - type: history-graph
+            title: Share blocked, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.hallway_pi_hole_ads_percentage_blocked
+                name: Blocked
+            grid_options:
+              columns: full
+
+      # --- The Pi ------------------------------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: yogsothoth
+            icon: mdi:raspberry-pi
+          - type: gauge
+            entity: sensor.yogsothoth_cpu_temperature
+            name: CPU temperature
+            min: 20
+            max: 90
+            needle: true
+            # The Pi 4 slows down from 80 °C.
+            severity:
+              green: 20
+              yellow: 70
+              red: 80
+            grid_options:
+              columns: 6
+          - type: gauge
+            entity: sensor.yogsothoth_memory_used
+            name: Memory
+            min: 0
+            max: 100
+            needle: true
+            severity:
+              green: 0
+              yellow: 80
+              red: 90
+            grid_options:
+              columns: 6
+          - type: gauge
+            entity: sensor.yogsothoth_disk_used
+            name: Disk
+            min: 0
+            max: 100
+            needle: true
+            severity:
+              green: 0
+              yellow: 75
+              red: 90
+            grid_options:
+              columns: 6
+          - type: gauge
+            entity: sensor.yogsothoth_wi_fi_signal
+            name: Wi-Fi signal
+            min: -90
+            max: -30
+            needle: true
+            severity:
+              red: -90
+              yellow: -75
+              green: -67
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: binary_sensor.yogsothoth_undervoltage
+            name: Undervoltage
+          - type: tile
+            entity: binary_sensor.yogsothoth_undervoltage_since_boot
+            name: … since boot
+          - type: tile
+            entity: binary_sensor.yogsothoth_throttled
+            name: Throttled
+          - type: tile
+            entity: binary_sensor.yogsothoth_throttled_since_boot
+            name: … since boot
+          - type: tile
+            entity: sensor.yogsothoth_last_boot
+            name: Last boot
+            icon: mdi:restart
+          - type: tile
+            entity: sensor.yogsothoth_journal_errors
+            name: Journal errors
+            icon: mdi:text-box-remove-outline
+          - type: history-graph
+            title: CPU temperature, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.yogsothoth_cpu_temperature
+                name: CPU
+            grid_options:
+              columns: full
+          - type: history-graph
+            title: Memory and disk, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.yogsothoth_memory_used
+                name: Memory
+              - entity: sensor.yogsothoth_disk_used
+                name: Disk
+            grid_options:
+              columns: full
+          - type: history-graph
+            title: Wi-Fi signal, 24 hours
+            hours_to_show: 24
+            entities:
+              - entity: sensor.yogsothoth_wi_fi_signal
+                name: Signal
+            grid_options:
+              columns: full
