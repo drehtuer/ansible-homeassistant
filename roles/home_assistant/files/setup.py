@@ -319,38 +319,42 @@ class HomeAssistant:
             and entity["entity_id"].endswith(after)
         ]
 
-    async def add_dashboard(self, dashboard):
-        """Create a dashboard, unless there is one at its address."""
-        url_path = dashboard["url_path"]
-        existing = await self.command("lovelace/dashboards/list")
-        if any(item["url_path"] == url_path for item in existing):
+    async def add_dashboards(self, dashboards):
+        """Add the dashboards that are missing. One that is there stays."""
+        if not dashboards:
             return
-        device = dashboard["device"]
-        prefixes = await self.entity_prefixes(device)
-        if len(prefixes) != 1:
-            self.notes.append(
-                f"dashboard {url_path} not created: it needs one {device['model']} of the"
-                f" integration {device['integration']}, found {len(prefixes)}"
-            )
-            return
-        config = json.loads(json.dumps(dashboard["config"]).replace(PLACEHOLDER, prefixes[0]))
-        if not self.check:
-            created = await self.command(
-                "lovelace/dashboards/create",
-                url_path=url_path,
-                title=dashboard["title"],
-                icon=dashboard["icon"],
-                mode="storage",
-                show_in_sidebar=True,
-                require_admin=False,
-            )
-            try:
-                await self.command("lovelace/config/save", url_path=url_path, config=config)
-            except SetupError:
-                # Left empty, it would count as there on the next run.
-                await self.command("lovelace/dashboards/delete", dashboard_id=created["id"])
-                raise
-        self.changes.append(f"dashboard {url_path} created")
+        present = {item["url_path"] for item in await self.command("lovelace/dashboards/list")}
+        for dashboard in dashboards:
+            path = dashboard["url_path"]
+            if path in present:
+                continue
+            config = dashboard["config"]
+            if "device" in dashboard:
+                device = dashboard["device"]
+                prefixes = await self.entity_prefixes(device)
+                if len(prefixes) != 1:
+                    self.notes.append(
+                        f"dashboard {path} not created: it needs one {device['model']} of the"
+                        f" integration {device['integration']}, found {len(prefixes)}"
+                    )
+                    continue
+                config = json.loads(json.dumps(config).replace(PLACEHOLDER, prefixes[0]))
+            if not self.check:
+                created = await self.command(
+                    "lovelace/dashboards/create",
+                    url_path=path,
+                    title=dashboard["title"],
+                    icon=dashboard["icon"],
+                    show_in_sidebar=True,
+                    require_admin=False,
+                )
+                try:
+                    await self.command("lovelace/config/save", url_path=path, config=config)
+                except SetupError:
+                    # Left empty, the next run would take it for finished.
+                    await self.command("lovelace/dashboards/delete", dashboard_id=created["id"])
+                    raise
+            self.changes.append(f"dashboard {path} added")
 
     async def restart(self):
         """Restart Home Assistant, which loads newly installed integrations."""
@@ -401,8 +405,7 @@ class HomeAssistant:
                 await self.add_integration(domain, answers)
             if self.settings["disable_bluetooth"]:
                 await self.disable_bluetooth(wait=first_start)
-            for dashboard in self.settings["dashboards"]:
-                await self.add_dashboard(dashboard)
+            await self.add_dashboards(self.settings["dashboards"])
             await self.install_from_marketplace(self.settings["marketplace"], first_start)
             if self.restart_needed:
                 await self.restart()

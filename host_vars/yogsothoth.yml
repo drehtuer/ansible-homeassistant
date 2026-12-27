@@ -21,8 +21,25 @@ home_assistant_owner_username: drehtuer
 # Bambu Lab 3D printers. The printer itself is added in the UI.
 home_assistant_marketplace:
   - greghesp/ha-bambulab
+
+# Created if missing, never changed afterwards (README.adoc, "Dashboards").
 home_assistant_dashboards:
-  - bambu-a1
+  - url_path: home-climate
+    title: Climate
+    icon: mdi:home-thermometer
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/climate.yaml')
+         | from_yaml }}
+  - url_path: bambu-a1
+    title: Bambu Lab A1
+    icon: mdi:printer-3d
+    device:
+      integration: bambu_lab
+      model: A1
+      entity: sensor.@PRINTER@_print_progress
+    config: >-
+      {{ lookup('ansible.builtin.file', 'dashboards/bambu-a1.yaml')
+         | from_yaml }}
 
 home_assistant_owner_password: !vault |
   $ANSIBLE_VAULT;1.1;AES256

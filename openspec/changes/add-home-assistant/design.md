@@ -21,10 +21,9 @@ access to the FRITZ!Box and the Hue bridge.
   with the host.
 
 **Non-Goals:**
-- Automations and further integrations from Ansible, and keeping dashboards
-  in step with the repository: they live in Home Assistant's `.storage` and
-  are edited in the UI; a backup and restore change will cover rebuilds
-  later. Listed dashboards are only created when missing.
+- Automations and further integrations from Ansible, and changes to a
+  dashboard that exists: they live in Home Assistant's `.storage` and are
+  set up in the UI; a backup and restore change will cover rebuilds later.
 - HTTPS or remote access from outside the home network.
 - MQTT authentication or TLS: the broker never leaves loopback.
 
@@ -110,7 +109,8 @@ while it runs.
 A dashboard is a YAML file in `files/dashboards/`, listed in
 `home_assistant_dashboards`. `setup.py` creates it through the WebSocket API
 if nothing is at its address, and never updates it: the UI owns it from then
-on. The entity IDs of ha-bambulab hold the printer's serial number and this
+on. The price is that a changed file needs the dashboard deleted first. The
+entity IDs of ha-bambulab hold the printer's serial number and this
 repository is public, so the file has a placeholder; `setup.py` finds the one
 printer of the right model in the device and entity registries. With no such
 printer, or several, it skips the dashboard with a note. Alternative

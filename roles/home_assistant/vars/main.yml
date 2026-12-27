@@ -29,15 +29,9 @@ home_assistant_setup:
                  if home_assistant_fritzbox_password | string | length > 0
                  else {}) }}
   marketplace: "{{ home_assistant_marketplace }}"
-  dashboards: "{{ home_assistant_dashboard_files | map('from_yaml') }}"
+  dashboards: "{{ home_assistant_dashboards }}"
   # The adapter belongs to the audio player (role bluetooth_sink).
   disable_bluetooth: true
-
-# The contents of the dashboards' files, one string each.
-home_assistant_dashboard_files: >-
-  {{ query('ansible.builtin.file',
-           *(home_assistant_dashboards
-             | map('regex_replace', '^(.*)$', 'dashboards/\1.yaml'))) }}
 
 # The answers to each integration's setup dialog. The broker is the
 # mqtt_broker role's: loopback only, no login.
