@@ -15,7 +15,13 @@ collections:
     source: https://github.com/ansible-collections/community.docker.git
     type: git
     version: 5.4.2
-  # Dependency of community.docker.
+  # alternatives, which the shared shell role of ansible-workstation (vendor/)
+  # uses. Keep it at the version that repository's requirements.yml pins.
+  - name: community.general
+    source: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 14.1.0
+  # Dependency of community.docker and community.general.
   # yamllint disable rule:line-length
   - name: community.library_inventory_filtering_v1
     source: https://github.com/ansible-collections/community.library_inventory_filtering.git
